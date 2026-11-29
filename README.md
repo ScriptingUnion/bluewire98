@@ -10,7 +10,7 @@ BlueWire98 is a Windows 2000 style music player that runs your playlist through 
 
 *A 40-song playlist loaded in A–Z order. The plain BST turned into a straight line (height 40, 38 steps to find "Take On Me") while the AVL tree stayed balanced (height 6, 4 steps). The hash map found it in 2.*
 
-Made for NYU's CSCI-UA 102 Data Structures (Fall 2026).
+Made for a Data Structure's Project for NYU's Computer and Data Science Program (Fall 2026).
 
 ---
 
