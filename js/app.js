@@ -443,7 +443,7 @@ async function finishSpotifyLogin() {
   }
   if (outcome === null) return;
   if (outcome === "logged-in") {
-    setStatus("Logged in to Spotify. Pick one of your playlists.");
+    setStatus("Logged in to Spotify. Choose your playlist.");
     await openPlaylistDialog();
   } else if (outcome === "denied") {
     setStatus("Spotify login cancelled.");
@@ -484,17 +484,17 @@ function showAbout() {
   message(
     "About BlueWire98",
     `<p><b>BlueWire98.exe</b> v1.0</p>` +
-      `<p>One playlist, five data structures, every step counted.</p>` +
-      `<p>A CSCI-UA 102 Data Structures project (NYU, Fall 2026).</p>` +
+      `<p>Web App showcasing the speed and efficiency of different data structures when handling various playlist requests.</p>` +
+      `<p>CSCI-UA 102 Data Structures project (NYU, Fall 2026).</p>` +
       `<p>Not affiliated with any real software from 1999.</p>`,
   );
 }
 
 function showStepsHelp() {
   message(
-    "How Steps Are Counted",
+    "Counting Steps",
     `<p>Every structure runs the same operation on the same playlist and counts its own work. ` +
-      `<b>One step</b> = one comparison, one element shifted, one hash computed, one pointer rewired, or one element written.</p>` +
+      `<b>One step</b> = An iteration; one comparison, one element shifted, one hash computed, one pointer rewired, or one element written.</p>` +
       `<p>Just moving to an element is free, so finding the 5th song by walking a list costs exactly 5 steps.</p>` +
       `<p><span style="background:var(--cursor);padding:0 4px">yellow</span> looking here · ` +
       `<span style="background:var(--miss);padding:0 4px">red</span> compared, not it · ` +
