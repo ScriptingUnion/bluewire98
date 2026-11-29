@@ -105,6 +105,6 @@ tests/                          contract tests every structure must pass, plus B
 
 ## Credits
 
-Built for CSCI-UA 102, with Anthropic's Claude as a coding partner. I wrote the array list and hash map, and directed the design, features and testing. Claude wrote the starter code, the trees, and most of the UI and Spotify code, which I reviewed, edited and tested.
+Built for a Data Structures Project, with Anthropic's Claude as a coding partner and debugger. I wrote the array list and hash map, and directed the design, features and testing. Claude wrote the starter code, the trees, and most of the UI and Spotify code, which I reviewed, edited and tested.
 
 Song data and playback come from Spotify. BlueWire98 isn't affiliated with Spotify, Microsoft, or any real software from 1999.
