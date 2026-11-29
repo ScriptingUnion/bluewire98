@@ -19,9 +19,17 @@
   --text: #000000;
   --well: #ffffff;           /* white content wells */
 
-  --lcd-bg: #050805;
-  --lcd-fg: #39ff6a;
-  --lcd-dim: #1c7a35;
+  /* LCD + Step Analyzer: neon blue to match the title bars.
+     For the original green LCD: --lcd-fg #39ff6a, --lcd-dim #1c7a35, --lcd-glow rgba(57,255,106,.6) */
+  --lcd-bg: #03070d;
+  --lcd-fg: #3cf0ff;
+  --lcd-dim: #1f6f88;
+  --lcd-glow: rgba(60, 240, 255, .55);
+  --meter-low: #1638a8;      /* bottom segment: title-bar navy, brightened to read on black */
+  --meter-high: #3cf0ff;     /* top segment: neon cyan */
+  --meter-peak: #e6fdff;     /* peak caps */
+  --meter-off: #0b1830;      /* unlit segments */
+  --meter-scope: rgba(60, 240, 255, .28);  /* the oscilloscope line */
 
   /* animation states inside the panels */
   --cursor: #fff3a0;         /* yellow highlight = "looking here" */
@@ -198,26 +206,43 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
 #search { flex: 1 1 260px; min-width: 180px; font-size: 12px; }
 
 .lcd {
-  flex: 1 1 360px;
-  min-width: 260px;
+  flex: 1 1 300px;
+  min-width: 240px;
+  height: 92px;
   background: var(--lcd-bg);
   color: var(--lcd-fg);
   font-family: var(--mono);
   padding: 6px 8px;
   box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight),
               inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
-  text-shadow: 0 0 4px rgba(57, 255, 106, .6);
+  text-shadow: 0 0 4px var(--lcd-glow);
   /* faint scanlines */
   background-image: repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px);
 }
 .lcd-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--lcd-dim); text-shadow: none; letter-spacing: 1px; }
 .lcd-top #lcd-label.playing { color: var(--lcd-fg); }
-.lcd-marquee { overflow: hidden; white-space: nowrap; font-size: 18px; line-height: 26px; }
+.lcd-marquee { overflow: hidden; white-space: nowrap; font-size: 17px; line-height: 50px; }
 .lcd-marquee span { display: inline-block; padding-left: 100%; animation: marquee 14s linear infinite; }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) {
   .lcd-marquee span { animation: none; padding-left: 0; }
 }
+
+/* Step Analyzer: bars = real step counts, line = decorative scope (see js/ui/analyzer.js) */
+.analyzer {
+  flex: 0 1 300px;
+  min-width: 220px;
+  height: 92px;
+  display: flex;
+  flex-direction: column;
+  background: var(--lcd-bg);
+  padding: 3px 6px 2px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight),
+              inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
+  background-image: repeating-linear-gradient(to bottom, rgba(255,255,255,.03) 0 1px, transparent 1px 3px);
+}
+.analyzer-head { display: flex; justify-content: space-between; font: 9px/10px var(--mono); color: var(--lcd-dim); letter-spacing: 1px; }
+.analyzer canvas { flex: 1; width: 100%; min-height: 0; display: block; }
 
 .controls { display: flex; flex-direction: column; gap: 5px; flex: 0 1 300px; }
 .control-line { display: flex; align-items: center; gap: 6px; }

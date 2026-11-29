@@ -13,6 +13,7 @@ import { Recorder } from "./model/recorder.js";
 import { createTrack, makeKey, normalize } from "./model/track.js";
 import { arrayView, listView, hashView, treeView } from "./render/views.js";
 import { ReplayClock, replay } from "./ui/replay.js";
+import { StepAnalyzer } from "./ui/analyzer.js";
 import { initDialogs, message, trackList, show, escape } from "./ui/dialogs.js";
 import { MAX_SONGS, loadPreloaded, preloadedNames, parsePasted, sortedAZ } from "./sources/playlists.js";
 import * as spotify from "./sources/spotify.js";
@@ -21,11 +22,11 @@ const $ = (id) => document.getElementById(id);
 
 // Which structures exist, how to draw them, and how wide their window is.
 const STRUCTURES = [
-  { Class: ArrayList, view: arrayView, icon: "▦" },
-  { Class: DoublyLinkedList, view: listView, icon: "⇄" },
-  { Class: HashMap, view: hashView, icon: "#" },
-  { Class: BST, view: treeView, icon: "⋔", wide: true },
-  { Class: AVLTree, view: treeView, icon: "⋔", wide: true },
+  { Class: ArrayList, short: "ARR", view: arrayView, icon: "▦" },
+  { Class: DoublyLinkedList, short: "LIST", view: listView, icon: "⇄" },
+  { Class: HashMap, short: "HASH", view: hashView, icon: "#" },
+  { Class: BST, short: "BST", view: treeView, icon: "⋔", wide: true },
+  { Class: AVLTree, short: "AVL", view: treeView, icon: "⋔", wide: true },
 ];
 
 // Speed slider positions → base delay per event (ms). Long operations get squeezed
@@ -54,6 +55,7 @@ const state = {
   clock: new ReplayClock(),
   busy: false,
   keyByLabel: new Map(), // datalist label -> track key
+  analyzer: null,        // StepAnalyzer in the player window
 };
 
 // ---------------------------------------------------------------------------
@@ -64,7 +66,7 @@ function buildPanels() {
   const grid = $("ds-grid");
   const template = $("ds-window-template");
 
-  for (const spec of STRUCTURES) {
+  STRUCTURES.forEach((spec, index) => {
     const win = template.content.firstElementChild.cloneNode(true);
     win.querySelector(".title-text").textContent = `${spec.Class.label}.exe`;
     win.querySelector(".title-icon").textContent = spec.icon;
@@ -80,7 +82,10 @@ function buildPanels() {
       view: spec.view,
       lastOp: null,
       lastSteps: 0,
-      setSteps: (n) => (win.querySelector(".steps").textContent = String(n)),
+      setSteps: (n) => {
+        win.querySelector(".steps").textContent = String(n);
+        state.analyzer?.set(index, n);
+      },
       setNote: (text) => (win.querySelector(".ds-note").textContent = text),
       setInfo: (html) => (win.querySelector(".ds-info").innerHTML = html),
     };
@@ -90,7 +95,7 @@ function buildPanels() {
 
     wireWindowButtons(win);
     state.panels.push(panel);
-  }
+  });
 }
 
 /** Title-bar buttons: _ collapses, x hides (bring it back from the taskbar). */
@@ -148,6 +153,7 @@ async function loadPlaylist({ name, tracks }, { sorted = false } = {}) {
   if (sorted) list = sortedAZ(list);
 
   state.playlistName = sorted ? `${name} (A–Z)` : name;
+  state.analyzer?.reset(list.length);
   for (const panel of state.panels) {
     panel.instance = new panel.spec.Class().load(list);
     panel.canvas.scrollTo(0, 0);
@@ -238,6 +244,7 @@ async function runOperation(op, arg) {
   };
 
   state.clock.reset();
+  state.analyzer?.reset(state.panels[0].instance.size);
   await Promise.all(
     state.panels.map((panel, i) => {
       const run = runs[i];
@@ -333,6 +340,7 @@ function explainBigO(panel) {
 function setLcd(label, text, playing = false) {
   $("lcd-label").textContent = label;
   $("lcd-label").classList.toggle("playing", playing);
+  state.analyzer?.setPlaying(playing);
   $("lcd-time").textContent = playing ? "00:00" : "--:--";
   const span = $("lcd-text");
   span.textContent = text;
@@ -527,6 +535,7 @@ function requireSong(fn) {
 async function main() {
   initDialogs();
   buildPanels();
+  state.analyzer = new StepAnalyzer($("analyzer"), STRUCTURES.map((spec) => spec.short));
   wireWindowButtons($("win-player"));
   renderTaskbar();
 
