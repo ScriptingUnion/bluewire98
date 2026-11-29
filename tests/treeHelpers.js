@@ -1,15 +1,15 @@
-// Shared helpers for BST and AVL tests (not a test file itself).
+// Helper functions for the BST and AVL tests (this file isnt a test itself).
 import assert from "node:assert/strict";
 import { createTrack, compareKeys } from "../js/model/track.js";
 
-/** n songs whose keys are already in A–Z order. */
+/** Makes n fake songs already in A–Z order. */
 export function sortedTracks(n) {
   return Array.from({ length: n }, (_, i) =>
     createTrack({ title: `Song ${String(i).padStart(5, "0")}`, artist: "Test" }),
   );
 }
 
-/** n songs in a scrambled (deterministic) order. */
+/** Makes n fake songs in a scrambled order (same scramble every time). */
 export function scrambledTracks(n) {
   const t = sortedTracks(n);
   const out = [];
@@ -18,9 +18,9 @@ export function scrambledTracks(n) {
 }
 
 /**
- * Walk the snapshot and check BST ordering, stored heights and size.
- * With { balanced: true } also checks the AVL rule at every node.
- * Returns the true height.
+ * Goes through the whole tree and checks: BST order is right, stored heights are right, size is right.
+ * With { balanced: true } it also checks the AVL rule (sides differ by at most 1) at every node.
+ * Returns the real height.
  */
 export function assertValidTree(tree, { balanced = false } = {}) {
   const { nodes, rootId, size } = tree.snapshot();

@@ -1,7 +1,7 @@
 /* =====================================================================
-   BlueWire98: Windows 2000 "Classic" look
-   Chrome (title bars, bevels, buttons) is deliberately retro.
-   Content inside the windows stays crisp and readable.
+   BlueWire98 styles, going for the Windows 2000 "Classic" look.
+   The window stuff (title bars, bevels, buttons) is retro on purpose,
+   but everything INSIDE the windows stays clean so its easy to read.
    ===================================================================== */
 
 :root {
@@ -19,8 +19,8 @@
   --text: #000000;
   --well: #ffffff;           /* white content wells */
 
-  /* LCD + Step Analyzer: neon blue to match the title bars.
-     For the original green LCD: --lcd-fg #39ff6a, --lcd-dim #1c7a35, --lcd-glow rgba(57,255,106,.6) */
+  /* LCD + Step Analyzer colors, neon blue so it matches the title bars.
+     to go back to the green LCD: --lcd-fg #39ff6a, --lcd-dim #1c7a35, --lcd-glow rgba(57,255,106,.6) */
   --lcd-bg: #03070d;
   --lcd-fg: #3cf0ff;
   --lcd-dim: #1f6f88;
@@ -40,7 +40,7 @@
 
   --ui-font: Tahoma, "MS Sans Serif", "Segoe UI", Geneva, Verdana, sans-serif;
   --mono: "Lucida Console", "Courier New", "DejaVu Sans Mono", monospace;
-  --speed: 300ms;            /* set from JS so CSS transitions match the replay speed */
+  --speed: 300ms;            /* JS changes this so the CSS animations match the speed slider */
 }
 
 * { box-sizing: border-box; }
@@ -51,15 +51,13 @@ body {
   background: var(--desktop);
   color: var(--text);
   font: 11px/1.35 var(--ui-font);
-  -webkit-font-smoothing: none;  /* crisp, period-looking text on Macs */
+  -webkit-font-smoothing: none;  /* no smoothing so text looks more old-school (only does something on Mac) */
   font-smooth: never;
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 
-/* ------------------------------------------------------------------ */
-/* Bevels: the whole look is built from these two box-shadow recipes  */
-/* ------------------------------------------------------------------ */
+/* ===== bevels: the whole windows look is pretty much just these two box-shadows ===== */
 
 .raised {
   box-shadow: inset -1px -1px var(--dkshadow), inset 1px 1px var(--hilight),
@@ -70,9 +68,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
               inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
 }
 
-/* ------------------------------------------------------------------ */
-/* Desktop + windows                                                  */
-/* ------------------------------------------------------------------ */
+/* ===== desktop + windows ===== */
 
 .desktop {
   min-height: 100%;
@@ -132,9 +128,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .window.minimized > .menu-bar,
 .window.minimized > .status-bar { display: none; }
 
-/* ------------------------------------------------------------------ */
-/* Menu bar, status bar                                               */
-/* ------------------------------------------------------------------ */
+/* ===== menu bar, status bar ===== */
 
 .menu-bar { display: flex; flex-wrap: wrap; padding: 2px 0; border-bottom: 1px solid var(--shadow); box-shadow: 0 1px var(--hilight); }
 .menu-item { background: none; border: 0; padding: 2px 7px; cursor: pointer; }
@@ -154,9 +148,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .status-btn:disabled { color: var(--shadow); cursor: default; }
 .status-btn:not(:disabled) { font-weight: bold; color: var(--select); }
 
-/* ------------------------------------------------------------------ */
-/* Buttons + form fields                                              */
-/* ------------------------------------------------------------------ */
+/* ===== buttons + form fields ===== */
 
 .btn {
   min-width: 64px; min-height: 23px;
@@ -197,9 +189,7 @@ fieldset.group legend { padding: 0 3px; }
 .hint { margin: 0 0 6px; color: #333; }
 code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
 
-/* ------------------------------------------------------------------ */
-/* Player window                                                      */
-/* ------------------------------------------------------------------ */
+/* ===== player window ===== */
 
 .player-body { display: flex; flex-direction: column; gap: 8px; }
 .player-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -219,6 +209,8 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
   /* faint scanlines */
   background-image: repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px);
 }
+.lcd { cursor: default; }
+.lcd:has(#lcd-label.playing) { cursor: pointer; }
 .lcd-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--lcd-dim); text-shadow: none; letter-spacing: 1px; }
 .lcd-top #lcd-label.playing { color: var(--lcd-fg); }
 .lcd-marquee { overflow: hidden; white-space: nowrap; font-size: 17px; line-height: 50px; }
@@ -228,7 +220,7 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
   .lcd-marquee span { animation: none; padding-left: 0; }
 }
 
-/* Step Analyzer: bars = real step counts, line = decorative scope (see js/ui/analyzer.js) */
+/* step analyzer: bars = real step counts, the line is just decoration (see js/ui/analyzer.js) */
 .analyzer {
   flex: 0 1 300px;
   min-width: 220px;
@@ -248,7 +240,7 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
 .control-line { display: flex; align-items: center; gap: 6px; }
 .speed-label { min-width: 52px; }
 
-/* the chunky "copying files..." progress bar */
+/* the chunky progress bar, like the old "copying files..." one */
 .progress {
   height: 18px;
   padding: 2px;
@@ -261,9 +253,7 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
   background: repeating-linear-gradient(to right, var(--select) 0 8px, transparent 8px 10px);
 }
 
-/* ------------------------------------------------------------------ */
-/* Structure windows grid: three across, then BST + AVL wide          */
-/* ------------------------------------------------------------------ */
+/* ===== structure windows: 3 on top, then the 2 trees wide on the bottom ===== */
 
 .ds-grid {
   display: grid;
@@ -306,9 +296,7 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
 .lcd-counter .steps { font-weight: bold; margin-right: 4px; }
 .bigo { font-family: var(--mono); font-weight: bold; min-width: 60px; }
 
-/* ------------------------------------------------------------------ */
-/* Shared "item" look: cells, nodes, entries                          */
-/* ------------------------------------------------------------------ */
+/* ===== the gray box look used for every cell / node / entry ===== */
 
 .item {
   background: var(--face);
@@ -379,9 +367,7 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
 .tree-node .h { color: #666; font-family: var(--mono); font-size: 9px; }
 .empty-msg { color: #888; padding: 10px; }
 
-/* ------------------------------------------------------------------ */
-/* Taskbar                                                            */
-/* ------------------------------------------------------------------ */
+/* ===== taskbar ===== */
 
 .taskbar {
   position: fixed; left: 0; right: 0; bottom: 0;
@@ -406,12 +392,10 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
   box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight); white-space: nowrap; }
 .tray-sep { width: 1px; height: 14px; background: var(--shadow); }
 
-/* ------------------------------------------------------------------ */
-/* Dialogs                                                            */
-/* ------------------------------------------------------------------ */
+/* ===== dialogs ===== */
 
 dialog.dialog { border: 0; padding: 3px; width: min(420px, 92vw); }
-dialog.dialog:not([open]) { display: none; }  /* .window sets display:flex, which would show closed dialogs */
+dialog.dialog:not([open]) { display: none; }  /* needed bc .window sets display:flex, which made closed popups show up */
 dialog.dialog-wide { width: min(520px, 92vw); }
 dialog.dialog::backdrop { background: transparent; }
 .dialog-body { padding: 12px; }

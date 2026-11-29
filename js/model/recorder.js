@@ -1,15 +1,17 @@
-// Recorder: structures log what they do; the renderer replays the log later.
-// Structures never touch the DOM or animation code.
+// Recorder = the "notebook" that gets passed into every structure method.
+// The structures just write down what they did (compared this, shifted that, etc).
+// Later the website reads the notebook top to bottom and animates it.
+// The structures themselves never touch any animation code, which keeps them clean.
 //
-// THE STEP RULE (state this in the report):
-//   One step = one comparison, one element shifted, one hash computed,
-//   one pointer rewired, or one element written.
-//   Moving to / looking at an element (`visit`) is free — it exists only so the
-//   animation knows where the "cursor" is. So a linear search that finds the
-//   song at position k costs exactly k steps.
+// HOW STEPS ARE COUNTED (this goes in the report too):
+//   1 step = one comparison, one element shifted, one hash computed,
+//   one pointer changed, or one element written.
+//   Just moving to an element (visit) is free. Its only there so the animation knows
+//   where to put the highlight. That way finding the 5th song in a list = exactly 5 steps.
 //
-// `ref` is opaque to the recorder: it is whatever that structure's renderer needs
-// to locate the thing (array index, node id, "list" for head/tail pointers, ...).
+// `ref` is whatever the drawing code needs to find the thing on screen
+// (array index, node id, "list" for the head/tail pointers, etc).
+// The recorder doesnt care what it is.
 
 export const COST = Object.freeze({
   visit: 0,
@@ -18,11 +20,11 @@ export const COST = Object.freeze({
   hash: 1,
   link: 1,
   write: 1,
-  grow: null, // cost = number of elements copied, passed in
+  grow: null, // cost depends on how many elements got copied, so its passed in
   found: 0,
   notFound: 0,
   removed: 0,
-  rotate: 0, // annotation: the link events that follow are the actual pointer changes
+  rotate: 0, // just a label, the link events right after it are the real pointer changes (and those cost)
   note: 0,
 });
 
@@ -34,14 +36,14 @@ export class Recorder {
 
   #push(type, data, cost) {
     this.steps += cost;
-    // `total` = running step count after this event, so the renderer's counter just reads it.
+    // total = step count so far, so the counter on screen can just read it off each event
     this.events.push({ type, ...data, cost, total: this.steps });
   }
 
-  /** Cursor moves to an element / follows a pointer. Free. */
+  /** Moved to an element / followed a pointer. Free, its just for the highlight. */
   visit(ref) { this.#push("visit", { ref }, COST.visit); }
 
-  /** Compared the target against the element at `ref`. result: -1 | 0 | 1. `otherRef` for element-vs-element (sorting). */
+  /** Compared against the element at ref. result is -1, 0 or 1 (same as compareKeys). otherRef is for sorting, where two elements get compared. */
   compare(ref, result, otherRef = null) { this.#push("compare", { ref, result, otherRef }, COST.compare); }
 
   /** Array element moved from index `from` to index `to`. */
@@ -56,21 +58,22 @@ export class Recorder {
   /** Wrote / created an element at `ref`. */
   write(ref) { this.#push("write", { ref }, COST.write); }
 
-  /** Backing storage resized; `copied` elements had to be moved. */
+  /** The array (or bucket table) got full and doubled. copied = how many elements had to move over. */
   grow(oldCapacity, newCapacity, copied) {
     this.#push("grow", { oldCapacity, newCapacity, copied }, copied);
   }
 
-  /** Annotations for the animation. Free. */
+  /** These are just labels for the animation, no cost. */
   found(ref) { this.#push("found", { ref }, COST.found); }
   notFound() { this.#push("notFound", {}, COST.notFound); }
   removed(ref) { this.#push("removed", { ref }, COST.removed); }
-  /** AVL rotation about `ref` ("left" | "right"). Free: its link events carry the cost. */
+  /** AVL rotation at ref, "left" or "right". Free, the link events it causes are what cost. */
   rotate(ref, direction) { this.#push("rotate", { ref, direction }, COST.rotate); }
   note(text) { this.#push("note", { text }, COST.note); }
 }
 
-/** Use when building a structure from a whole playlist: same API, records nothing. */
+/** Fake notebook with the same methods that just ignores everything.
+ * Used when loading a whole playlist, so we dont record 1000 inserts nobody watches. */
 class NullRecorder {
   get events() { return []; }
   get steps() { return 0; }

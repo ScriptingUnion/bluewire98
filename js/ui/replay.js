@@ -1,13 +1,13 @@
-// Replay engine: turns a Recorder's event list into animation inside one window.
+// Replay engine. This takes a recorder's list of events and turns it into the animation.
 //
-// For each operation the app hands every panel a "run":
+// Every operation, each window gets a "run":
 //   { before, after, events, steps, result, unsupported }
-// The panel draws `before`, plays the events one by one (highlighting whatever
-// each event's `ref` points at), then draws `after` and re-marks what was found
-// or written. All panels replay at the same time, sharing one ReplayClock, so
-// the fast structures visibly finish first.
+// It draws the "before" state, goes through the events one at a time (highlighting
+// whatever each event's ref points to), then draws the "after" state and highlights
+// what was found/added again so you can still see it.
+// All 5 windows share one clock, so the faster structures actually finish first on screen.
 
-/** Shared timing: speed, pause/step and skip for every panel at once. */
+/** One clock for all 5 windows, so speed/pause/step/skip affect all of them at once. */
 export class ReplayClock {
   constructor() {
     this.paused = false;
@@ -15,7 +15,7 @@ export class ReplayClock {
     this.waiters = [];
   }
 
-  /** Wait between two events: `ms` normally, until step() while paused, not at all while skipping. */
+  /** Waits between events. Normally waits ms, if paused waits for the Step button, if skipping doesnt wait. */
   wait(ms) {
     if (this.skipping) return Promise.resolve();
     if (this.paused) return new Promise((resolve) => this.waiters.push(resolve));
@@ -23,7 +23,7 @@ export class ReplayClock {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  /** Release everyone waiting: each panel advances one event. */
+  /** Lets every window move forward one event. */
   step() {
     const waiting = this.waiters;
     this.waiters = [];
@@ -43,7 +43,7 @@ export class ReplayClock {
 
 const STATE_CLASSES = ["is-cursor", "is-hit", "is-miss", "is-move", "is-fresh", "is-found", "is-removed", "is-pulse"];
 
-/** Find the element a recorder ref points at, or null (e.g. a node that doesn't exist yet). */
+/** Finds the box on screen for a ref, or null if it doesnt exist (like a node that hasnt been added yet). */
 function find(canvas, ref) {
   if (ref === null || ref === undefined) return null;
   return canvas.querySelector(`[data-ref="${CSS.escape(String(ref))}"]`);
@@ -55,7 +55,7 @@ function clearStates(canvas) {
   }
 }
 
-/** Scroll the canvas so `el` is visible, only if it isn't already comfortably in view. */
+/** Scrolls the window so el is visible, but only if its not already on screen. */
 function keepInView(canvas, el, smooth) {
   const c = canvas.getBoundingClientRect();
   const r = el.getBoundingClientRect();
@@ -78,8 +78,8 @@ function pulse(el) {
 }
 
 /**
- * Apply one recorder event to the panel's DOM. Returns a status-bar message, or null.
- * This is the single place that decides what each event *looks* like.
+ * Shows one event on screen. Returns text for the status bar (or null).
+ * If you want to change what an event LOOKS like, this is the only place to do it.
  */
 function applyEvent(panel, ev, smooth) {
   const { canvas } = panel;
@@ -109,7 +109,7 @@ function applyEvent(panel, ev, smooth) {
       return "Not found.";
 
     case "shift": {
-      // Array shift: visibly copy the label from one slot to the next.
+      // array shift: copy the song name over to the next slot so you can actually see it move
       const from = find(canvas, ev.from);
       const to = find(canvas, ev.to);
       if (from && to) {
@@ -169,7 +169,7 @@ function applyEvent(panel, ev, smooth) {
   }
 }
 
-/** "list", "tree", "b3" and node ids read nicer in the status bar with a little translation. */
+/** Makes refs like "b3" read nicer in the status bar ("bucket[3]"). */
 function labelForRef(ref) {
   if (ref === "list") return "list";
   if (ref === "tree") return "tree";
@@ -178,12 +178,12 @@ function labelForRef(ref) {
 }
 
 /**
- * Replay one run inside one panel.
- * @param panel     { canvas, view, setSteps(n), setNote(text), setInfo(html) }
+ * Plays back one run in one window.
+ * @param panel     the window ({ canvas, view, setSteps, setNote, setInfo })
  * @param run       { op, before, after, events, steps }
- * @param clock     ReplayClock shared by all panels
- * @param delayMs   pause between events
- * @param onEvent   called after every event (progress bar)
+ * @param clock     the shared clock
+ * @param delayMs   how long to wait between events
+ * @param onEvent   gets called after every event (for the progress bar)
  */
 export async function replay(panel, run, clock, delayMs, onEvent) {
   const smooth = delayMs >= 120;
@@ -202,7 +202,7 @@ export async function replay(panel, run, clock, delayMs, onEvent) {
     await clock.wait(delayMs);
   }
 
-  // Final state. Re-mark what was found (and, for adds, what was written) so the result stays visible.
+  // draw the final state, then highlight the found song (or the new one, for adds) again so it stays visible
   panel.view.render(panel.canvas, run.after, panel);
   clearStates(panel.canvas);
   for (const ev of run.events) {

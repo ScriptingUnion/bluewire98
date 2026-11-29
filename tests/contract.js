@@ -1,5 +1,5 @@
-// Contract tests every structure must pass. Add a structure by calling runContract(YourClass)
-// in structures.test.js — you don't need to write these again for each one.
+// Tests that EVERY structure has to pass (basically checking they all follow the same "interface").
+// To test a new structure just call runContract(YourClass), no need to rewrite these each time.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

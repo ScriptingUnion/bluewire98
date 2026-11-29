@@ -1,11 +1,11 @@
-// Step Analyzer: an old-hardware style meter on a <canvas>.
+// Step Analyzer, the old stereo-style meter. Drawn on a <canvas>.
 //
-//   Bars  = REAL data. One per structure; each climbs live with that structure's step
-//           counter during a replay, then holds. Log scale, so 2 steps and 976 steps
-//           are both visible. Peak caps hang at the top and slowly fall.
-//   Line  = atmosphere. An oscilloscope trace drifting behind the bars: a wave while a
-//           song is "playing", nearly flat when stopped. Purely decorative: Spotify audio
-//           is DRM-protected, so the browser can't analyze the actual sound.
+//   Bars = REAL data. One bar per structure, it climbs with that structure's step count
+//          while the replay runs, then stays there. Log scale, otherwise the hash map's
+//          2 steps would be invisible next to 976. The little white caps fall slowly after.
+//   Line = just for looks. Oscilloscope wave behind the bars, moves while a song is playing
+//          and goes almost flat when stopped. It can't react to the real music because
+//          spotify's audio is DRM protected, the browser isnt allowed to read it.
 
 const SEGMENT = 3;   // px per LED segment
 const GAP = 1;       // px between segments
@@ -14,8 +14,8 @@ const TOP_PAD = 10;  // room for the numbers above the bars
 
 export class StepAnalyzer {
   /**
-   * @param canvas  the <canvas> to draw into
-   * @param labels  short names, one per bar ("ARR", "LIST", ...)
+   * @param canvas  the <canvas> it draws on
+   * @param labels  short names for under each bar ("ARR", "LIST", ...)
    */
   constructor(canvas, labels) {
     this.canvas = canvas;
@@ -36,13 +36,13 @@ export class StepAnalyzer {
     requestAnimationFrame((t) => this.#frame(t));
   }
 
-  /** Set one bar's live step count. */
+  /** Updates one bar's step count. */
   set(index, steps) {
     this.target[index] = steps;
     if (steps > this.scale) this.scale = steps; // never clip: grow the scale instead
   }
 
-  /** New operation: bars drop to zero (peaks stay and fall on their own). */
+  /** New operation, bars go back to 0 (the caps stay and fall on their own). */
   reset(scale) {
     this.target.fill(0);
     this.scale = Math.max(1, scale);
@@ -52,8 +52,7 @@ export class StepAnalyzer {
     this.playing = playing;
   }
 
-  // ---- drawing -----------------------------------------------------------
-
+  // drawing
   #resize() {
     const dpr = window.devicePixelRatio || 1;
     const { width, height } = this.canvas.getBoundingClientRect();
@@ -65,7 +64,7 @@ export class StepAnalyzer {
     this.ctx.imageSmoothingEnabled = false;
   }
 
-  /** Log scale: 0 → 0, scale → 1. */
+  /** Log scale. 0 steps = empty bar, `scale` steps = full bar. */
   #level(steps) {
     if (steps <= 0) return 0;
     return Math.min(1, Math.log1p(steps) / Math.log1p(this.scale));
@@ -86,11 +85,11 @@ export class StepAnalyzer {
     const barW = Math.max(6, Math.floor(slot * 0.56));
 
     for (let i = 0; i < n; i++) {
-      // ease toward the target so bars glide like a real meter
+      // move a bit closer to the target each frame so it glides like a real meter
       const goal = this.#level(this.target[i]);
       this.shown[i] += (goal - this.shown[i]) * (this.reducedMotion ? 1 : 0.25);
 
-      // peak cap: jumps up instantly, holds ~0.7s, then drifts down
+      // peak cap: jumps up right away, waits ~0.7s, then slowly falls
       if (this.shown[i] >= this.peak[i]) {
         this.peak[i] = this.shown[i];
         this.peakHold[i] = 40;
@@ -103,7 +102,7 @@ export class StepAnalyzer {
       const x = Math.round(i * slot + (slot - barW) / 2);
       const lit = Math.round(this.shown[i] * segments);
 
-      // LED segments: unlit ones faintly visible, lit ones navy → neon by height
+      // LED blocks: unlit ones are faint, lit ones go from navy at the bottom to neon at the top
       for (let s = 0; s < segments; s++) {
         const y = TOP_PAD + plotH - (s + 1) * (SEGMENT + GAP) + GAP;
         if (s < lit) {
@@ -126,7 +125,7 @@ export class StepAnalyzer {
         ctx.restore();
       }
 
-      // number above, label below
+      // step number above the bar, name below it
       ctx.font = "9px " + colors.mono;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
@@ -139,7 +138,7 @@ export class StepAnalyzer {
     }
   }
 
-  /** The decorative oscilloscope line behind the bars. */
+  /** The oscilloscope line behind the bars (just decoration). */
   #drawScope(t) {
     const { ctx, w, h, colors } = this;
     const mid = TOP_PAD + (h - LABEL_H - TOP_PAD) / 2;
@@ -154,7 +153,7 @@ export class StepAnalyzer {
     ctx.beginPath();
     for (let x = 0; x <= w; x += 2) {
       const u = x / w;
-      // a few detuned sines read as "music-ish" without pretending to be the real audio
+      // a few sine waves mixed together so it looks kind of like music (its not the real audio)
       const y =
         Math.sin(u * 9 + this.phase * 2.1) * 0.55 +
         Math.sin(u * 23 - this.phase * 3.3) * 0.3 +
@@ -169,8 +168,7 @@ export class StepAnalyzer {
   }
 }
 
-// ---- colors come from CSS variables, so the theme stays in style.css ----------
-
+// colors come from the CSS variables, so all the colors stay in style.css
 function readColors() {
   const css = getComputedStyle(document.documentElement);
   const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
@@ -186,7 +184,7 @@ function readColors() {
   };
 }
 
-/** Blend two #rrggbb colors; t in 0..1. */
+/** Mixes two colors. t = 0 is all a, t = 1 is all b. */
 function mix(a, b, t) {
   const pa = parseInt(a.slice(1), 16);
   const pb = parseInt(b.slice(1), 16);

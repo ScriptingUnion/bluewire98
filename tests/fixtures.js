@@ -1,6 +1,6 @@
 import { createTrack } from "../js/model/track.js";
 
-// Deliberately NOT in alphabetical order, so a BST built from it stays reasonably bushy.
+// NOT in alphabetical order on purpose, otherwise the BST built from it would be a straight line
 export function sampleTracks() {
   return [
     createTrack({ title: "Midnight City", artist: "M83" }),

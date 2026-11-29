@@ -15,7 +15,7 @@ runContract(ArrayList);
 runContract(HashMap);
 // runContract(BST);
 
-// ---- Linked-list-specific checks: step counts match the Big-O story ----
+// linked list specific tests: checking the step counts actually match the Big-O
 
 test("DLL: finding the k-th song costs exactly k steps", () => {
   const tracks = sampleTracks();

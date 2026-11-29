@@ -1,10 +1,10 @@
-// AVL tree: a BST that rebalances itself. Everything (search, insert, the three delete
-// cases, in-order) is inherited from BST — this class only overrides the rebalance()
-// hook, which BST calls on every node on the way back up from an insert or remove.
+// AVL tree = a BST that rebalances itself. Search, insert, the 3 delete cases and A–Z
+// all come from BST (extends). The only thing this class changes is rebalance(),
+// which BST calls on every node on the way back up after an insert or remove.
 //
-// Balance factor = height(left) - height(right). AVL keeps it in {-1, 0, 1} at every
-// node, which caps the height at ~1.44 log2(n): search stays O(log n) even when songs
-// arrive in A–Z order (the input that turns a plain BST into a linked list).
+// Balance factor = height(left) - height(right). AVL keeps it at -1, 0 or 1 for every
+// node, so the height can never get past about 1.44 * log2(n). Search stays O(log n)
+// even when songs come in A–Z order, which is exactly what breaks the plain BST.
 
 import { BST, height, updateHeight } from "./bst.js";
 import { NULL_RECORDER } from "../model/recorder.js";
@@ -13,7 +13,7 @@ const balanceOf = (node) => height(node.left) - height(node.right);
 
 export class AVLTree extends BST {
   static label = "AVL Tree";
-  // `ordered = false` is inherited from BST.
+  // ordered = false comes from BST already
 
   static complexity = Object.freeze({
     search: {
@@ -43,16 +43,16 @@ export class AVLTree extends BST {
   });
 
   /**
-   * The hook. `node`'s height is already up to date (BST calls updateHeight first).
-   * Returns the subtree's new root — the parent re-points at it, and BST records that link.
+   * This is the override. node's height is already updated by the time we get here (BST does it).
+   * Returns whatever the subtree's root is now. The parent points at that, and BST records the link.
    */
   rebalance(node, rec = NULL_RECORDER) {
     const bf = balanceOf(node);
 
     if (bf > 1) {
-      // Left side too tall.
+      // left side is too tall
       if (balanceOf(node.left) < 0) {
-        // LR case: left child leans right. Rotate it left first, turning LR into LL.
+        // LR case: left kid leans right. rotate the kid left first, now its just an LL case
         rec.note(`Left-Right case at "${node.track.title}"`);
         node.left = this.#rotateLeft(node.left, rec);
         rec.link(node.id, "left", node.left.id);
@@ -63,9 +63,9 @@ export class AVLTree extends BST {
     }
 
     if (bf < -1) {
-      // Right side too tall. Mirror image of the above.
+      // right side is too tall, same thing but mirrored
       if (balanceOf(node.right) > 0) {
-        // RL case: right child leans left. Rotate it right first, turning RL into RR.
+        // RL case: right kid leans left. rotate the kid right first, now its an RR case
         rec.note(`Right-Left case at "${node.track.title}"`);
         node.right = this.#rotateRight(node.right, rec);
         rec.link(node.id, "right", node.right.id);
@@ -75,7 +75,7 @@ export class AVLTree extends BST {
       return this.#rotateLeft(node, rec);
     }
 
-    return node; // already balanced
+    return node; // already balanced, nothing to do
   }
 
   /**
@@ -93,7 +93,7 @@ export class AVLTree extends BST {
     rec.link(y.id, "left", b?.id ?? null);
     x.right = y;
     rec.link(x.id, "right", y.id);
-    updateHeight(y); // y is now below x, so fix y first
+    updateHeight(y); // y is under x now, so y's height has to be fixed first
     updateHeight(x);
     return x;
   }

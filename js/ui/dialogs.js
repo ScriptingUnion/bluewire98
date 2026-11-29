@@ -1,8 +1,8 @@
-// Classic Windows-style message boxes built on <dialog>.
+// The old school Windows popups. Built on the html <dialog> element.
 
 const $ = (id) => document.getElementById(id);
 
-/** Wire up every [data-close] button inside every dialog. Call once. */
+/** Makes every close/OK button in every popup actually close it. Only needs to run once. */
 export function initDialogs() {
   document.querySelectorAll("dialog").forEach((dlg) => {
     dlg.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => dlg.close()));
@@ -10,9 +10,9 @@ export function initDialogs() {
 }
 
 /**
- * Show a message box. `html` is trusted markup we write ourselves — never pass song
- * titles through here without escape(), since playlists can come from anywhere.
- * @returns Promise that resolves when the box is closed.
+ * Shows a popup. html is our own markup. Song titles HAVE to go through escape() first,
+ * since a pasted or spotify playlist could have anything in it (security thing, html injection).
+ * @returns a Promise that finishes when the popup is closed
  */
 export function message(title, html, { icon = "info" } = {}) {
   const dlg = $("dlg-message");
@@ -24,7 +24,7 @@ export function message(title, html, { icon = "info" } = {}) {
   return show(dlg);
 }
 
-/** Show a numbered list of tracks (used for A–Z). */
+/** Shows a numbered list of songs (for A–Z). */
 export function trackList(title, tracks) {
   const dlg = $("dlg-list");
   $("list-title").textContent = title;
@@ -46,7 +46,7 @@ export function show(dlg) {
   });
 }
 
-/** Escape text for use inside message() html. */
+/** Makes text safe to put inside message() html (turns < into &lt; etc). */
 export function escape(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }

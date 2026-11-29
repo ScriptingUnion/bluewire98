@@ -1,17 +1,16 @@
-// Recorded merge sort, shared by structures that don't keep songs in A–Z order
-// (array, linked list, hash map) and therefore have to sort a copy.
-// Counts comparisons AND each element written into the merged output — the same
-// "one element written = 1 step" rule the BST's in-order walk follows, so A–Z
-// step counts are comparable across all structures.
+// Merge sort that records its steps. The array, linked list and hash map dont keep
+// songs in A–Z order, so for "A–Z" they have to sort a copy, and they all use this.
+// Counts every comparison AND every element written into the output. The BST counts
+// 1 step per song it outputs too, so the A–Z numbers are fair between all of them.
 
 import { compareKeys } from "../model/track.js";
 
 /**
- * @param items   array of anything
- * @param rec     Recorder
- * @param keyOf   item -> track key
- * @param refOf   item -> ref the renderer understands (index, node id, ...)
- * @returns a new sorted array; `items` is untouched. Stable.
+ * @param items   whatever youre sorting (indexes, nodes, entries...)
+ * @param rec     the recorder
+ * @param keyOf   how to get the song key out of an item (like a Java lambda)
+ * @param refOf   how to get the ref the animation uses (index, node id...)
+ * @returns a NEW sorted array, the original isnt touched. Stable (ties keep their order).
  */
 export function mergeSortRecorded(items, rec, keyOf, refOf) {
   if (items.length <= 1) return items.slice();
@@ -29,7 +28,7 @@ export function mergeSortRecorded(items, rec, keyOf, refOf) {
   while (i < left.length && j < right.length) {
     const cmp = compareKeys(keyOf(left[i]), keyOf(right[j]));
     rec.compare(refOf(left[i]), cmp, refOf(right[j]));
-    if (cmp <= 0) take(left[i++]); // <= keeps it stable
+    if (cmp <= 0) take(left[i++]); // <= instead of < is what keeps it stable
     else take(right[j++]);
   }
   while (i < left.length) take(left[i++]);

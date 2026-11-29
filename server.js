@@ -1,6 +1,6 @@
-// Tiny static file server for local development: `npm start`, then open http://localhost:8098
-// (Browsers block ES modules and fetch() on file:// pages, so double-clicking index.html won't work.)
-// No dependencies. GitHub Pages serves the real site; this file is only for your machine.
+// Small server for testing on my own computer: run `npm start`, then go to http://127.0.0.1:8098
+// (Needed because browsers block modules and fetch() if you just double click index.html.)
+// No packages needed. The real site is on GitHub Pages, this is only for local testing.
 
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";

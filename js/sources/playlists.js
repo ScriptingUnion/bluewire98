@@ -1,9 +1,9 @@
-// Playlist sources. Every source returns { name, tracks: Track[] }.
-// Spotify (js/sources/spotify.js) will plug in here on Monday.
+// Where playlists come from (built-in, pasted). Everything returns { name, tracks }.
+// Spotify ones come from spotify.js but end up in the same shape.
 
 import { createTrack, compareKeys } from "../model/track.js";
 
-/** A skewed BST recurses once per level, so cap playlist size well below the call-stack limit. */
+/** Max songs. A skewed BST recurses once per level, so 10,000 sorted songs crashed it (call stack). 2000 is safe. */
 export const MAX_SONGS = 2000;
 
 export const PRELOADED = [
@@ -11,7 +11,7 @@ export const PRELOADED = [
   { id: "late-night", file: "data/late-night-drive.json" },
 ];
 
-/** Load a built-in playlist from /data. */
+/** Loads one of the built-in playlists from the data folder. */
 export async function loadPreloaded(id) {
   const entry = PRELOADED.find((p) => p.id === id);
   if (!entry) throw new Error(`Unknown playlist: ${id}`);
@@ -21,7 +21,7 @@ export async function loadPreloaded(id) {
   return { name: json.name, tracks: json.tracks.map(createTrack) };
 }
 
-/** Names for the Open dialog's dropdown, without loading every file up front. */
+/** Names for the dropdown in the Open popup. */
 export async function preloadedNames() {
   return Promise.all(
     PRELOADED.map(async (p) => {
@@ -36,8 +36,8 @@ export async function preloadedNames() {
 }
 
 /**
- * Parse pasted text: one song per line, "Title - Artist" (also accepts – — or a tab).
- * Lines without a separator become a title with an unknown artist.
+ * Reads pasted text. One song per line, "Title - Artist" (also works with – or — or a tab).
+ * If a line has no dash, the whole line is the title and the artist is "Unknown artist".
  */
 export function parsePasted(text, name = "Pasted playlist") {
   const tracks = [];
@@ -52,8 +52,8 @@ export function parsePasted(text, name = "Pasted playlist") {
   return { name, tracks };
 }
 
-/** Same songs, A–Z by key: the input that turns a plain BST into a linked list. */
+/** Same songs but A–Z. This is what makes the plain BST turn into a linked list. */
 export function sortedAZ(tracks) {
-  // Plain insertion-free copy + built-in sort is fine HERE: this is app setup, not a structure.
+  // using the built-in sort is fine here, this is just setting up the demo, not inside a structure
   return [...tracks].sort((a, b) => compareKeys(a.key, b.key));
 }

@@ -1,12 +1,14 @@
-// Binary Search Tree, keyed on track.key. Deliberately UNBALANCED: insert songs in
-// A–Z order and it degrades into a linked list (height n, O(n) search).
+// Binary Search Tree, sorted by track.key. Its unbalanced ON PURPOSE: if you add songs
+// in A–Z order every new one goes right, and it basically turns into a linked list
+// (height n, search is O(n)). Thats the demo.
 //
-// AVL-ready: every recursive insert/remove finishes a node with
+// Set up so the AVL tree can reuse all of this. Every recursive insert/remove ends a node with
 //     updateHeight(node);  return this.rebalance(node, rec);
-// Here rebalance() does nothing. AVLTree extends BST and overrides ONLY rebalance()
-// to add rotations. It must stay a normal method — #private methods can't be overridden.
+// In here rebalance() does nothing. AVLTree extends BST and only overrides rebalance().
+// Note: it cant be a #private method, JS doesnt let subclasses override those
+// (in Java I'd just make it protected).
 //
-// Duplicates (same song twice) go RIGHT. search/remove hit the copy closest to the root.
+// Duplicates (same song twice) go to the RIGHT. search/remove find the one closest to the root.
 
 import { compareKeys } from "../model/track.js";
 import { NULL_RECORDER } from "../model/recorder.js";
@@ -19,26 +21,26 @@ export class TreeNode {
     this.track = track;
     this.left = null;
     this.right = null;
-    this.height = 1; // a leaf has height 1; null has height 0
+    this.height = 1; // leaf = height 1, null = height 0
   }
 }
 
-/** Height of a subtree; null counts as 0. Exported for AVLTree. */
+/** Height of a subtree (null counts as 0). Exported so avl.js can use it. */
 export function height(node) {
   return node === null ? 0 : node.height;
 }
 
-/** Recompute a node's height from its children. Exported for AVLTree. */
+/** Recalculates a node's height from its two kids. Also used by avl.js. */
 export function updateHeight(node) {
   node.height = 1 + Math.max(height(node.left), height(node.right));
 }
 
-// Ref used for the tree's own root pointer in `link` events.
+// ref for the tree's root pointer when we record a link
 const TREE = "tree";
 
 export class BST {
   static label = "Binary Search Tree";
-  static ordered = false; // sorted by title, not playlist order: no first/last song
+  static ordered = false; // sorted by title not playlist order, so theres no first/last song
 
   static complexity = Object.freeze({
     search: {
@@ -76,7 +78,7 @@ export class BST {
     return this._size;
   }
 
-  /** Tree height — the number the skew demo shows. */
+  /** Tree height, this is the number that blows up in the A–Z demo. */
   get height() {
     return height(this.root);
   }
@@ -86,14 +88,13 @@ export class BST {
     return this;
   }
 
-  // ---- the AVL hook ------------------------------------------------------
-
-  /** Called on every node on the way back up from an insert/remove. BST: no-op. */
+  // the AVL hook
+  /** Runs on every node on the way back up after an insert/remove. Does nothing for a plain BST. */
   rebalance(node, rec) {
     return node;
   }
 
-  // ---- search (iterative: no restructuring, so no recursion needed) ------
+  // search (just a loop, search doesnt change the tree so no recursion needed)
 
   search(key, rec = NULL_RECORDER) {
     let node = this.root;
@@ -111,34 +112,32 @@ export class BST {
     return null;
   }
 
-  // ---- insert ------------------------------------------------------------
-
+  // insert
   append(track, rec = NULL_RECORDER) {
     this.#setRoot(this.#insert(this.root, track, rec), rec);
     this._size++;
   }
 
-  /** Insert into the subtree at `node`; returns the subtree's (possibly new) root. */
+  /** Inserts into the subtree at node and returns the subtree's root (could be a new one after AVL rotates). */
   #insert(node, track, rec) {
     if (node === null) {
       const fresh = new TreeNode(track);
       rec.write(fresh.id);
-      return fresh; // the caller hangs it on its left/right pointer
+      return fresh; // whoever called this attaches it to their left/right
     }
     rec.visit(node.id);
     const cmp = compareKeys(track.key, node.track.key);
     rec.compare(node.id, cmp);
     if (cmp < 0) this.#setChild(node, "left", this.#insert(node.left, track, rec), rec);
-    else this.#setChild(node, "right", this.#insert(node.right, track, rec), rec); // >= goes right
+    else this.#setChild(node, "right", this.#insert(node.right, track, rec), rec); // equal goes right too
 
     updateHeight(node);
     return this.rebalance(node, rec);
   }
 
-  // ---- remove ------------------------------------------------------------
-
+  // remove
   remove(key, rec = NULL_RECORDER) {
-    const out = { track: null }; // the recursion drops the removed song in here
+    const out = { track: null }; // the recursion puts the removed song in here so we can return it
     this.#setRoot(this.#remove(this.root, key, rec, out), rec);
     if (out.track === null) {
       rec.notFound();
@@ -148,9 +147,9 @@ export class BST {
     return out.track;
   }
 
-  /** Remove `key` from the subtree at `node`; returns the subtree's (possibly new) root. */
+  /** Removes key from the subtree at node, returns that subtree's root (might be different now). */
   #remove(node, key, rec, out) {
-    if (node === null) return null; // fell off the tree: not here
+    if (node === null) return null; // fell off the tree, so its not in here
 
     rec.visit(node.id);
     const cmp = compareKeys(key, node.track.key);
@@ -164,15 +163,16 @@ export class BST {
       rec.found(node.id);
       out.track = node.track;
 
-      // Cases 1 & 2 — zero or one child: hand the child (or null) up to the parent,
-      // which re-points at it. The parent's link is recorded by #setChild.
+      // Case 1 and 2: no kids or one kid. Just hand the kid (or null) back up,
+      // the parent points at it instead and this node is gone. (#setChild records that link)
       if (node.left === null || node.right === null) {
         rec.removed(node.id);
         return node.left ?? node.right;
       }
 
-      // Case 3 — two children: copy in the in-order successor (smallest in the right
-      // subtree), then delete the successor, which has no left child (case 1 or 2).
+      // Case 3: two kids. Find the in-order successor (go right once, then left as far as possible),
+      // copy its song into this node, then delete the successor instead.
+      // The successor never has a left kid, so deleting it is always case 1 or 2.
       rec.note("Two children: replace with the in-order successor (smallest song in the right subtree).");
       let succ = node.right;
       rec.visit(succ.id);
@@ -181,7 +181,7 @@ export class BST {
         rec.visit(succ.id);
       }
       node.track = succ.track;
-      rec.write(node.id); // the successor's song moves up into this node
+      rec.write(node.id); // successor's song moves up into this spot
       this.#setChild(node, "right", this.#removeMin(node.right, rec), rec);
     }
 
@@ -189,7 +189,7 @@ export class BST {
     return this.rebalance(node, rec);
   }
 
-  /** Remove the leftmost node of this subtree (the successor); returns the new subtree root. */
+  /** Removes the leftmost node in this subtree (thats the successor), returns the new subtree root. */
   #removeMin(node, rec) {
     if (node.left === null) {
       rec.removed(node.id);
@@ -200,7 +200,8 @@ export class BST {
     return this.rebalance(node, rec);
   }
 
-  // ---- pointer helpers: only record a link when a pointer really changes ----
+  // pointer helpers. only records a link if the pointer actually changed,
+  // otherwise every level of the recursion would add fake steps on the way back up
 
   #setChild(parent, side, child, rec) {
     if (parent[side] !== child) {
@@ -216,7 +217,7 @@ export class BST {
     }
   }
 
-  // ---- removeFirst / removeLast: not meaningful for a BST -----------------
+  // removeFirst / removeLast dont really make sense for a BST
 
   removeFirst(rec = NULL_RECORDER) {
     rec.note("A BST is sorted by title, not playlist order — it has no first song.");
@@ -228,7 +229,7 @@ export class BST {
     return null;
   }
 
-  // ---- A–Z: the BST's party trick ----------------------------------------
+  // A–Z, this is where the BST wins. Its already sorted so it just reads left, node, right
 
   inOrder(rec = NULL_RECORDER) {
     const out = [];
@@ -237,17 +238,16 @@ export class BST {
       walk(node.left);
       rec.visit(node.id);
       out.push(node.track);
-      rec.write(node.id); // one step per song emitted, same rule as merge sort's writes
+      rec.write(node.id); // 1 step per song output, same as how merge sort counts its writes
       walk(node.right);
     };
     walk(this.root);
     return out;
   }
 
-  // ---- renderer ----------------------------------------------------------
-
+  // renderer
   snapshot() {
-    const nodes = []; // pre-order: root first
+    const nodes = []; // pre-order, root first
     const walk = (node, depth) => {
       if (node === null) return;
       nodes.push({

@@ -1,8 +1,9 @@
-// BlueWire98: wires the player window to the five structure windows.
+// BlueWire98 main file. Connects the player window to the 5 structure windows.
 //
-// Every user action becomes ONE operation (search / append / remove / removeFirst /
-// removeLast / inOrder) run on ALL FIVE structures, each with its own Recorder.
-// The five recordings then replay side by side.
+// How it works: whatever button you press turns into ONE operation (search, append,
+// remove, removeFirst, removeLast or inOrder). That operation runs on all 5 structures,
+// each one gets its own recorder (notebook), and then all 5 recordings play back
+// side by side so you can see which one finishes first.
 
 import { ArrayList } from "./structures/arrayList.js";
 import { DoublyLinkedList } from "./structures/linkedList.js";
@@ -17,10 +18,11 @@ import { StepAnalyzer } from "./ui/analyzer.js";
 import { initDialogs, message, trackList, show, escape } from "./ui/dialogs.js";
 import { MAX_SONGS, loadPreloaded, preloadedNames, parsePasted, sortedAZ } from "./sources/playlists.js";
 import * as spotify from "./sources/spotify.js";
+import * as player from "./sources/player.js";
 
 const $ = (id) => document.getElementById(id);
 
-// Which structures exist, how to draw them, and how wide their window is.
+// The 5 structures, which drawing code each one uses, and which ones get a wide window (the trees).
 const STRUCTURES = [
   { Class: ArrayList, short: "ARR", view: arrayView, icon: "▦" },
   { Class: DoublyLinkedList, short: "LIST", view: listView, icon: "⇄" },
@@ -29,8 +31,8 @@ const STRUCTURES = [
   { Class: AVLTree, short: "AVL", view: treeView, icon: "⋔", wide: true },
 ];
 
-// Speed slider positions → base delay per event (ms). Long operations get squeezed
-// so no single replay runs past MAX_REPLAY_MS.
+// Speed slider -> how long to wait between events (ms).
+// Really long operations get sped up so nothing takes longer than MAX_REPLAY_MS (15s).
 const SPEEDS = [
   { label: "Slow", ms: 700 },
   { label: "Relaxed", ms: 380 },
@@ -51,16 +53,16 @@ const OP_NAMES = {
 
 const state = {
   playlistName: "",
-  panels: [],          // one per STRUCTURES entry
+  panels: [],          // one per structure window
   clock: new ReplayClock(),
   busy: false,
-  keyByLabel: new Map(), // datalist label -> track key
-  analyzer: null,        // StepAnalyzer in the player window
+  keyByLabel: new Map(), // autocomplete text -> track key
+  analyzer: null,        // the step analyzer bars
+  playerError: null,     // if spotify playback fails, the reason goes here
+  audio: { paused: true, position: 0, duration: 0, at: 0 }, // latest info from the spotify player (for the LCD clock)
 };
 
-// ---------------------------------------------------------------------------
-// Building the structure windows
-// ---------------------------------------------------------------------------
+// ===== building the 5 structure windows =====
 
 function buildPanels() {
   const grid = $("ds-grid");
@@ -98,7 +100,7 @@ function buildPanels() {
   });
 }
 
-/** Title-bar buttons: _ collapses, x hides (bring it back from the taskbar). */
+/** Title bar buttons. _ collapses the window, x hides it (you can bring it back from the taskbar). */
 function wireWindowButtons(win) {
   win.querySelectorAll(".tb-btn[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -135,9 +137,7 @@ function renderTaskbar() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Loading a playlist
-// ---------------------------------------------------------------------------
+// ===== loading a playlist =====
 
 async function loadPlaylist({ name, tracks }, { sorted = false } = {}) {
   if (tracks.length === 0) {
@@ -184,7 +184,7 @@ async function loadPlaylist({ name, tracks }, { sorted = false } = {}) {
   }
 }
 
-/** Rebuild the search box's autocomplete from the playlist as it is now. */
+/** Refills the search box autocomplete with whatever songs are in the playlist right now. */
 function refreshSongList() {
   const tracks = currentTracks();
   state.keyByLabel.clear();
@@ -199,32 +199,30 @@ function refreshSongList() {
   $("player-count").textContent = `${tracks.length} song${tracks.length === 1 ? "" : "s"}`;
 }
 
-/** Playlist order, read from the array (all five structures hold the same songs). */
+/** Gets the songs in playlist order from the array (all 5 structures have the same songs anyway). */
 function currentTracks() {
   const array = state.panels[0].instance.snapshot();
   return array.slots.filter((t) => t !== null);
 }
 
-/** Turn the search box text into a track key. Unknown text still searches (and is not found). */
+/** Turns whatever's in the search box into a key. If it's not a real song it still searches, it just won't find anything. */
 function keyFromSearchBox() {
   const text = $("search").value.trim();
   if (!text) return null;
   if (state.keyByLabel.has(text)) return state.keyByLabel.get(text);
-  // Typed a bare title? Use the first song with that title.
+  // if they just typed a title with no artist, use the first song with that title
   const match = currentTracks().find((t) => normalize(t.title) === normalize(text));
   return match ? match.key : makeKey(text, "");
 }
 
-// ---------------------------------------------------------------------------
-// Running one operation on all five structures
-// ---------------------------------------------------------------------------
+// ===== running one operation on all 5 structures =====
 
 async function runOperation(op, arg) {
   if (state.busy) return;
   setBusy(true);
   setStatus(`${OP_NAMES[op]}: running on all ${state.panels.length} structures...`);
 
-  // 1. Run it for real on every structure, recording what each one does.
+  // 1. actually run it on every structure, each one writes down what it did
   const runs = state.panels.map((panel) => {
     const before = panel.instance.snapshot();
     const rec = new Recorder();
@@ -234,7 +232,7 @@ async function runOperation(op, arg) {
     return { op, before, after, events: rec.events, steps: rec.steps, result, unsupported };
   });
 
-  // 2. Replay all five at once.
+  // 2. play back all 5 recordings at the same time
   const base = SPEEDS[Number($("speed").value)].ms;
   const totalEvents = runs.reduce((sum, r) => sum + r.events.length, 0) || 1;
   let played = 0;
@@ -258,7 +256,7 @@ async function runOperation(op, arg) {
   );
   $("progress-fill").style.width = "100%";
 
-  // 3. Results.
+  // 3. show results
   refreshSongList();
   await reportResults(op, runs);
   setBusy(false);
@@ -274,7 +272,7 @@ function finishPanel(panel, op, run) {
 }
 
 async function reportResults(op, runs) {
-  // Scoreboard: fewest steps wins (only structures that could do the operation).
+  // scoreboard: fewest steps wins (skipping structures that couldnt do the operation)
   const scored = runs
     .map((run, i) => ({ name: state.panels[i].spec.Class.label, steps: run.steps, run }))
     .filter((s) => !s.run.unsupported);
@@ -292,18 +290,22 @@ async function reportResults(op, runs) {
   const result = runs.find((r) => !r.unsupported)?.result ?? null;
 
   if (op === "search") {
-    if (result) setLcd("PLAYING", `${result.title} — ${result.artist}`, true);
-    else setLcd("STOPPED", `"${$("search").value}" isn't in this playlist.`);
+    if (result) {
+      setLcd("PLAYING", `${result.title} — ${result.artist}`, true);
+      await playForReal(result);
+    } else setLcd("STOPPED", `"${$("search").value}" isn't in this playlist.`);
   }
   if (op === "removeFirst") {
-    if (result) setLcd("PLAYING", `${result.title} — ${result.artist}  (up next, removed from the queue)`, true);
-    else setLcd("STOPPED", "The queue is empty.");
+    if (result) {
+      setLcd("PLAYING", `${result.title} — ${result.artist}  (up next, removed from the queue)`, true);
+      await playForReal(result);
+    } else setLcd("STOPPED", "The queue is empty.");
   }
   if ((op === "remove" || op === "removeLast") && !result) {
     setLcd("STOPPED", "Nothing to remove.");
   }
 
-  // One error box for everyone who couldn't do it: a hash map and a BST have no "first" song.
+  // one error popup for all the structures that couldnt do it (hash map and the trees have no "first" song)
   const refused = runs
     .map((run, i) => ({ run, panel: state.panels[i] }))
     .filter(({ run }) => run.unsupported);
@@ -322,6 +324,45 @@ async function reportResults(op, runs) {
   }
 }
 
+// ===== real playback (Spotify Web Playback SDK). only works for spotify songs + premium + allowlisted accounts =====
+
+/** Tries to connect the spotify player in the background. If it fails we save the reason to show later. */
+function connectPlayer() {
+  if (!spotify.isLoggedIn()) return;
+  state.playerError = null;
+  player.init(setStatus).catch((err) => {
+    state.playerError = err.message;
+    setStatus(`Playback unavailable: ${err.message}.`);
+    console.warn("[BlueWire98] playback:", err);
+  });
+}
+
+/** Runs after all the structures finish. Plays the actual song if its from spotify and the player connected. */
+async function playForReal(track) {
+  if (!track.uri) return; // built-in or pasted songs dont have a spotify uri, so the LCD just pretends
+  if (!player.isReady()) {
+    if (state.playerError) setStatus(`Not playing audio: ${state.playerError}.`);
+    return;
+  }
+  try {
+    await player.play(track.uri);
+  } catch (err) {
+    setStatus(`Couldn't play: ${err.message}.`);
+  }
+}
+
+/** LCD clock. Spotify only tells us when something changes (play/pause), so we count the time in between ourselves. */
+function tickLcdTime() {
+  const a = state.audio;
+  if (!a.duration) return;
+  const pos = a.paused ? a.position : a.position + (Date.now() - a.at);
+  const fmt = (ms) => {
+    const sec = Math.max(0, Math.floor(ms / 1000));
+    return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  };
+  $("lcd-time").textContent = `${fmt(Math.min(pos, a.duration))} / ${fmt(a.duration)}`;
+}
+
 function explainBigO(panel) {
   if (!panel.lastOp) return;
   const { bigO, why } = panel.spec.Class.complexity[panel.lastOp];
@@ -333,18 +374,17 @@ function explainBigO(panel) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Player chrome: LCD, status, busy state, speed, pause/step/skip
-// ---------------------------------------------------------------------------
+// ===== player window stuff: LCD, status bar, speed, pause/step/skip =====
 
 function setLcd(label, text, playing = false) {
   $("lcd-label").textContent = label;
   $("lcd-label").classList.toggle("playing", playing);
   state.analyzer?.setPlaying(playing);
+  state.audio = { paused: true, position: 0, duration: 0, at: 0 }; // new song, real time comes from the player once it starts
   $("lcd-time").textContent = playing ? "00:00" : "--:--";
   const span = $("lcd-text");
   span.textContent = text;
-  // restart the marquee from the right edge
+  // restart the scrolling text from the right side
   span.style.animation = "none";
   void span.offsetWidth;
   span.style.animation = "";
@@ -375,12 +415,10 @@ function togglePause() {
   clock.paused = !clock.paused;
   $("btn-pause").textContent = clock.paused ? "▶ Resume" : "❚❚ Pause";
   $("btn-step").disabled = !state.busy || !clock.paused;
-  if (!clock.paused) clock.step(); // let everyone who was waiting continue
+  if (!clock.paused) clock.step(); // unpause everything that was waiting
 }
 
-// ---------------------------------------------------------------------------
-// Dialogs: open, add, about, help
-// ---------------------------------------------------------------------------
+// ===== popups: open, add, about, help =====
 
 async function openPlaylistDialog() {
   if (state.busy) return;
@@ -393,7 +431,7 @@ async function openPlaylistDialog() {
   refreshSpotifySection();
 }
 
-/** Spotify part of the Open dialog: a login button, or your playlists once logged in. */
+/** Spotify section of the Open popup. Shows the login button, or your playlists once youre logged in. */
 async function refreshSpotifySection() {
   const loggedIn = spotify.isLoggedIn();
   const hint = $("spotify-hint");
@@ -415,6 +453,7 @@ async function refreshSpotifySection() {
     hint.textContent = playlists.length
       ? `Signed in as ${user}. Showing playlists you own or collaborate on (the only ones Spotify shares with student apps).`
       : `Signed in as ${user}, but you don't own any playlists. Spotify only shares songs from playlists you own or collaborate on.`;
+    if (!spotify.hasScope("streaming")) hint.textContent += " To hear songs play, log out and back in once.";
     $("spotify-load").disabled = playlists.length === 0;
   } catch (err) {
     hint.textContent = err.message;
@@ -434,6 +473,7 @@ async function loadSpotifyChosen() {
     });
     $("dlg-open").close();
     await loadPlaylist({ name, tracks }, { sorted: $("open-sorted").checked });
+    connectPlayer();
   } catch (err) {
     hint.textContent = err.message;
   } finally {
@@ -441,7 +481,7 @@ async function loadSpotifyChosen() {
   }
 }
 
-/** On startup: if we just came back from Spotify's login page, finish logging in. */
+/** On page load: if we just got sent back from spotify's login page, finish logging in. */
 async function finishSpotifyLogin() {
   let outcome;
   try {
@@ -462,6 +502,7 @@ async function finishSpotifyLogin() {
 
 async function openPreloadedChosen() {
   const dlg = $("dlg-open");
+  player.pause().catch(() => {});
   try {
     const playlist = await loadPreloaded($("open-preloaded").value);
     dlg.close();
@@ -512,9 +553,7 @@ function showStepsHelp() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Startup
-// ---------------------------------------------------------------------------
+// ===== startup =====
 
 function tickClock() {
   $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -574,6 +613,19 @@ async function main() {
   });
   $("menu-steps").addEventListener("click", showStepsHelp);
   $("menu-about").addEventListener("click", showAbout);
+
+  // click the LCD to pause/resume the actual spotify audio
+  document.querySelector(".lcd").addEventListener("click", () => {
+    if (player.isReady()) player.togglePause().catch(() => {});
+  });
+  player.onState(({ paused, position, duration }) => {
+    state.audio = { paused, position, duration, at: Date.now() };
+    $("lcd-label").textContent = paused ? "PAUSED" : "PLAYING";
+    $("lcd-label").classList.toggle("playing", !paused);
+    state.analyzer?.setPlaying(!paused);
+    tickLcdTime();
+  });
+  setInterval(tickLcdTime, 500);
 
   applySpeed();
   tickClock();

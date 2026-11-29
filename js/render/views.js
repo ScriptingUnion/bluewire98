@@ -1,10 +1,9 @@
-// Views: draw a structure's snapshot() into its window's canvas.
-// Every drawn element that a recorder event can point at carries data-ref="<ref>",
-// so the replay engine can find it: array slots use their index, nodes and entries
-// use their id, hash buckets use "b<index>".
+// Views = the drawing code. Each one takes a structure's snapshot() and draws it in its window.
+// Every box gets a data-ref="..." so the replay engine can find it when an event points at it:
+// array slots use their index, nodes/entries use their id, hash buckets use "b" + index.
 //
-// Each view: render(canvas, snapshot, panel) — rebuilds (or updates) the drawing
-// and calls panel.setInfo(html) with the one-line summary above the canvas.
+// Each view has render(canvas, snapshot, panel). It draws (or updates) the picture,
+// then calls panel.setInfo() for the little summary line above it.
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -13,7 +12,7 @@ function el(tag, className, text) {
   return node;
 }
 
-/** The two-line song label used inside every box. */
+/** Song title + artist, used inside every box. */
 function songLabel(track) {
   const frag = document.createDocumentFragment();
   frag.append(el("span", "label", track ? track.title : "—"), el("span", "sub", track ? track.artist : "empty"));
@@ -24,9 +23,7 @@ function emptyMessage(canvas, text) {
   canvas.replaceChildren(el("div", "empty-msg", text));
 }
 
-// ---------------------------------------------------------------------------
-// Array: one strip of `capacity` slots, empty ones hatched
-// ---------------------------------------------------------------------------
+// ===== array: one row of slots, the empty ones are striped =====
 export const arrayView = {
   render(canvas, snap, panel) {
     const strip = el("div", "arr");
@@ -42,9 +39,7 @@ export const arrayView = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Doubly linked list: [node] ⇄ [node] ⇄ ... with HEAD / TAIL tags
-// ---------------------------------------------------------------------------
+// ===== linked list: [node] ⇄ [node] ⇄ ... with HEAD and TAIL labels =====
 export const listView = {
   render(canvas, snap, panel) {
     panel.setInfo(`size <b>${snap.nodes.length}</b> · head → … → tail, walk only from the ends`);
@@ -67,9 +62,7 @@ export const listView = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Hash map: one row per bucket — [3] → entry → entry → null
-// ---------------------------------------------------------------------------
+// ===== hash map: one row per bucket, [3] → entry → entry → null =====
 export const hashView = {
   render(canvas, snap, panel) {
     let longest = 0;
@@ -99,13 +92,12 @@ export const hashView = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Trees (BST and AVL): nodes laid out by in-order position (x) and depth (y).
-// Nodes are reused between renders, keyed by id, so CSS transitions make them
-// SLIDE to their new spots — that's how AVL rotations animate.
-// ---------------------------------------------------------------------------
+// ===== trees (BST and AVL) =====
+// x position = where the node is in A–Z order, y position = how deep it is.
+// The node boxes get reused between drawings (matched by id) instead of rebuilt,
+// so CSS transitions make them SLIDE to their new spot. Thats how the AVL rotations animate.
 const MAX_X_GAP = 92;
-const MIN_X_GAP = 50; // in-order neighbours are never on the same level, so boxes may overlap horizontally
+const MIN_X_GAP = 50; // neighbors in A–Z order are never on the same level, so the boxes can overlap sideways without touching
 const Y_GAP = 52;
 const PAD = 52;
 
@@ -119,7 +111,7 @@ export const treeView = {
         (n === 0 ? "" : skewed ? `<span class="warn">⚠ skewed: search is O(n)</span>` : `<span class="ok">✓ bushy</span>`),
     );
 
-    // Reuse the tree container between renders so nodes can slide.
+    // keep the same tree container between drawings so the nodes can slide
     let wrap = canvas.querySelector(":scope > .tree");
     if (!wrap) {
       wrap = el("div", "tree");
@@ -137,19 +129,19 @@ export const treeView = {
     }
     canvas.querySelector(".empty-msg")?.remove();
 
-    // Squeeze horizontally to fit the window when possible; scroll when not.
+    // squeeze it to fit the window if possible, otherwise it scrolls
     const avail = canvas.clientWidth - 16;
     const X_GAP =
       n > 1 && avail > 0 ? Math.max(MIN_X_GAP, Math.min(MAX_X_GAP, (avail - 2 * PAD) / (n - 1))) : MAX_X_GAP;
 
-    // In-order walk gives each node its x slot; depth gives y.
+    // in-order walk gives each node its x spot, depth gives the y
     const byId = new Map(snap.nodes.map((node) => [node.id, node]));
     const pos = new Map();
     let slot = 0;
     let maxDepth = 0;
     const stack = [];
     let cur = snap.rootId;
-    // iterative in-order walk (a skewed tree can be very deep)
+    // in-order walk with a loop + stack instead of recursion (a skewed tree can be really deep)
     const depthOf = new Map([[snap.rootId, 0]]);
     while (cur !== null || stack.length) {
       while (cur !== null) {
@@ -171,7 +163,7 @@ export const treeView = {
     wrap.style.width = `${PAD * 2 + (n - 1) * X_GAP}px`;
     wrap.style.height = `${(maxDepth + 1) * Y_GAP + 10}px`;
 
-    // Nodes: update existing, create new, drop removed.
+    // nodes: move the ones that exist, make the new ones, delete removed ones
     const seen = new Set();
     for (const node of snap.nodes) {
       seen.add(node.id);
@@ -198,7 +190,7 @@ export const treeView = {
       }
     }
 
-    // Edges.
+    // lines between nodes
     const svg = wrap.querySelector("svg");
     svg.setAttribute("width", wrap.style.width);
     svg.setAttribute("height", wrap.style.height);

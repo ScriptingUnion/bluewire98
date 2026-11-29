@@ -1,18 +1,21 @@
-// Doubly linked list — the PATTERN FILE. ArrayList, HashMap and BST follow the same shape:
+// Doubly linked list. This was the first structure, so its the template the other ones follow.
+// Every structure has the same methods (kind of like they all implement one Java interface),
+// thats how the app can call the exact same thing on all 5 at once:
 //
 //   static label, static ordered, static complexity
-//   load(tracks)            bulk build, records nothing
+//   load(tracks)            builds it from a whole playlist, doesnt record anything
 //   get size()
-//   search(key, rec)        -> track | null
+//   search(key, rec)        -> the track, or null
 //   append(track, rec)
-//   removeFirst(rec)        -> track | null   (ordered structures only)
-//   removeLast(rec)         -> track | null   (ordered structures only)
-//   remove(key, rec)        -> track | null   removes the FIRST match
-//   inOrder(rec)            -> tracks A–Z, structure unchanged
-//   snapshot()              -> plain data for the renderer
+//   removeFirst(rec)        -> track or null   (only structures that keep playlist order)
+//   removeLast(rec)         -> track or null   (same)
+//   remove(key, rec)        -> track or null   removes the FIRST match
+//   inOrder(rec)            -> songs A–Z, doesnt change the structure
+//   snapshot()              -> plain data so the website can draw it
 //
-// Duplicates (same song twice in a playlist) are allowed; size counts each copy.
-// No built-ins that hide work (indexOf, splice, includes, sort, Map, Set) inside structures.
+// The same song can be in a playlist twice, so duplicates are allowed.
+// Rule I followed: no built-ins that secretly do work (indexOf, splice, sort, Map, Set...)
+// inside the structures. Otherwise one "step" could really be 100 hidden steps.
 
 import { compareKeys } from "../model/track.js";
 import { NULL_RECORDER } from "../model/recorder.js";
@@ -22,19 +25,19 @@ let nextNodeId = 1;
 
 class Node {
   constructor(track) {
-    this.id = `n${nextNodeId++}`; // stable id so the renderer can follow a node across operations
+    this.id = `n${nextNodeId++}`; // id so the animation can keep track of which box is which node
     this.track = track;
     this.prev = null;
     this.next = null;
   }
 }
 
-// Ref used for the list's own head/tail pointers in `link` events.
+// ref for the list's own head/tail pointers when we record a link
 const LIST = "list";
 
 export class DoublyLinkedList {
   static label = "Doubly Linked List";
-  static ordered = true; // keeps playlist order, so removeFirst/removeLast make sense
+  static ordered = true; // keeps playlist order, so first/last actually mean something
 
   static complexity = Object.freeze({
     search: {
@@ -78,14 +81,13 @@ export class DoublyLinkedList {
     return this;
   }
 
-  // ---- search ------------------------------------------------------------
-
+  // search
   search(key, rec = NULL_RECORDER) {
     const node = this.#find(key, rec);
     return node ? node.track : null;
   }
 
-  /** Linear walk from head. Shared by search() and remove(). */
+  /** Walks from the head one node at a time. search() and remove() both use this. */
   #find(key, rec) {
     let cur = this.head;
     while (cur !== null) {
@@ -102,8 +104,7 @@ export class DoublyLinkedList {
     return null;
   }
 
-  // ---- add ---------------------------------------------------------------
-
+  // add
   append(track, rec = NULL_RECORDER) {
     const node = new Node(track);
     rec.write(node.id);
@@ -123,8 +124,7 @@ export class DoublyLinkedList {
     this._size++;
   }
 
-  // ---- remove ------------------------------------------------------------
-
+  // remove
   removeFirst(rec = NULL_RECORDER) {
     if (this.head === null) {
       rec.notFound();
@@ -148,7 +148,7 @@ export class DoublyLinkedList {
     return node ? this.#unlink(node, rec) : null;
   }
 
-  /** O(1): rewire the neighbours around `node`. Every remove ends up here. */
+  /** O(1): the nodes before and after just skip over this one. All 3 removes end up here. */
   #unlink(node, rec) {
     const { prev, next } = node;
 
@@ -175,8 +175,7 @@ export class DoublyLinkedList {
     return node.track;
   }
 
-  // ---- A–Z ---------------------------------------------------------------
-
+  // A–Z
   inOrder(rec = NULL_RECORDER) {
     const nodes = [];
     for (let cur = this.head; cur !== null; cur = cur.next) {
@@ -187,8 +186,7 @@ export class DoublyLinkedList {
     return sorted.map((n) => n.track);
   }
 
-  // ---- renderer ----------------------------------------------------------
-
+  // renderer
   snapshot() {
     const nodes = [];
     for (let cur = this.head; cur !== null; cur = cur.next) {
@@ -198,7 +196,7 @@ export class DoublyLinkedList {
       kind: "linkedList",
       headId: this.head?.id ?? null,
       tailId: this.tail?.id ?? null,
-      nodes, // in list order
+      nodes, // in list order, head first
     };
   }
 }

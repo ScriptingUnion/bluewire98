@@ -1,17 +1,27 @@
-// Spotify login (Authorization Code + PKCE) and playlist loading — all in the browser.
+// Spotify login + loading playlists. All of it runs in the browser, no backend.
 //
-// Why PKCE: the site is static and its code is public, so it can't keep a client
-// secret. PKCE replaces the secret with a one-time random "code verifier" that never
-// leaves this browser tab; Spotify only receives its SHA-256 hash up front.
+// Why PKCE: the site is static and the code is public on GitHub, so theres nowhere safe
+// to hide a client secret. PKCE gets around that. You make a random "code verifier" that
+// never leaves the browser tab, and only send Spotify its SHA-256 hash at the start.
+// Then at the end you prove you had the original. (Same hashing idea as passwords.)
 //
-// Spotify Development Mode limits (2026): the app owner needs Premium, only users added
-// in the dashboard (max 5) can log in, and a playlist's songs are only returned for
-// playlists the user OWNS or COLLABORATES on. The code below works within all three.
+// Spotify's 2026 Development Mode limits I had to work around: the app owner needs Premium,
+// only users added in the dashboard can log in (max 5), and you only get the songs from
+// playlists the user OWNS or COLLABORATES on.
 
 import { createTrack } from "../model/track.js";
 
 const CLIENT_ID = "d9a4f6efb39d413ab3bed6db2ded4452"; // public by design: PKCE needs no secret
-const SCOPES = "playlist-read-private playlist-read-collaborative"; // read-only: we never change anything
+// Permissions we ask for: reading playlists, plus what the Web Playback SDK needs to play songs.
+// None of these can edit your playlists or library.
+const SCOPES = [
+  "playlist-read-private",
+  "playlist-read-collaborative",
+  "streaming",                  // Web Playback SDK: play audio in the browser (Premium only)
+  "user-read-email",            // required by the SDK
+  "user-read-private",          // required by the SDK (also tells us if the account is Premium)
+  "user-modify-playback-state", // "play this song on the BlueWire98 player"
+].join(" ");
 const AUTH_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
 const API = "https://api.spotify.com/v1";
@@ -20,13 +30,13 @@ const KEY_VERIFIER = "bw98.pkce.verifier";
 const KEY_STATE = "bw98.pkce.state";
 const KEY_TOKEN = "bw98.spotify.token";
 
-/** Must match a Redirect URI in the Spotify dashboard exactly: this page's folder, with trailing slash. */
+/** Has to match a Redirect URI in the spotify dashboard EXACTLY (trailing slash included). */
 function redirectUri() {
   return new URL(".", window.location.href).href;
 }
 
-// sessionStorage: the login lives only as long as this tab. Wrapped because storage can throw
-// (privacy modes, embedded previews).
+// sessionStorage = the login only lasts while this tab is open (safer for a public site).
+// Wrapped in try/catch because storage can throw errors in some private browsing modes.
 const store = {
   get(key) {
     try { return sessionStorage.getItem(key); } catch { return null; }
@@ -39,9 +49,7 @@ const store = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// PKCE helpers
-// ---------------------------------------------------------------------------
+// ===== PKCE helpers =====
 
 function randomString(length) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
@@ -59,11 +67,9 @@ async function sha256Base64Url(text) {
     .replace(/=+$/, "");
 }
 
-// ---------------------------------------------------------------------------
-// Login / logout
-// ---------------------------------------------------------------------------
+// ===== login / logout =====
 
-/** Step 1: send the user to Spotify's login page. They come back to this page with ?code=... */
+/** Step 1: send the user to spotify's login page. They get sent back here with ?code=... in the url */
 export async function login() {
   const verifier = randomString(64);
   const state = randomString(16); // checked on return, so a forged redirect can't log you in
@@ -83,8 +89,8 @@ export async function login() {
 }
 
 /**
- * Step 2: call on every page load. If we just came back from Spotify, trade the code for
- * a token and clean the URL. Returns "logged-in", "denied", "error: ..." or null (nothing to do).
+ * Step 2: runs on every page load. If we just came back from spotify, trade the code for a
+ * token and clean up the url. Returns "logged-in", "denied", "error: ..." or null (nothing happened).
  */
 export async function handleRedirect() {
   const url = new URL(window.location.href);
@@ -93,7 +99,7 @@ export async function handleRedirect() {
   const state = url.searchParams.get("state");
   if (!code && !error) return null;
 
-  // Remove ?code=... from the address bar so a reload doesn't try to reuse it.
+  // take ?code=... out of the address bar so refreshing doesnt try to use it again
   window.history.replaceState({}, "", redirectUri());
 
   const expectedState = store.get(KEY_STATE);
@@ -117,12 +123,34 @@ export async function handleRedirect() {
   });
   if (!res.ok) return `error: Spotify refused the login (${res.status})`;
   const json = await res.json();
-  store.set(KEY_TOKEN, JSON.stringify({ access: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 }));
+  store.set(
+    KEY_TOKEN,
+    JSON.stringify({
+      access: json.access_token,
+      expires: Date.now() + (json.expires_in - 60) * 1000,
+      scope: json.scope ?? "",
+    }),
+  );
   return "logged-in";
 }
 
 export function isLoggedIn() {
   return token() !== null;
+}
+
+/** Did the user allow this permission? (old logins from before playback was added wont have "streaming") */
+export function hasScope(scope) {
+  try {
+    const { scope: granted } = JSON.parse(store.get(KEY_TOKEN) ?? "{}");
+    return (granted ?? "").split(" ").includes(scope);
+  } catch {
+    return false;
+  }
+}
+
+/** The access token, the Web Playback SDK asks for it. */
+export function accessToken() {
+  return token();
 }
 
 export function logout() {
@@ -144,13 +172,11 @@ function token() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Web API
-// ---------------------------------------------------------------------------
+// ===== Web API =====
 
 export class SpotifyError extends Error {}
 
-/** GET a Web API path (or a full `next` URL), with friendly errors for the cases students will hit. */
+/** GET request to the Web API, with readable error messages for the common problems. */
 async function api(pathOrUrl, retried = false) {
   const access = token();
   if (!access) throw new SpotifyError("You're not logged in to Spotify (or the login expired). Log in again.");
@@ -176,7 +202,7 @@ async function api(pathOrUrl, retried = false) {
   return res.json();
 }
 
-/** The logged-in user's playlists that Spotify will actually return songs for (owned or collaborative). */
+/** Your playlists that spotify will actually give us songs for (ones you own or collaborate on). */
 export async function myPlaylists() {
   const me = await api("/me");
   const out = [];
@@ -196,8 +222,9 @@ export async function myPlaylists() {
 }
 
 /**
- * Every song in one playlist, as Tracks. Skips podcast episodes and removed songs.
- * @param onProgress (loaded) => void, called after each page of 100
+ * Gets every song in a playlist as Tracks. Skips podcasts and songs that got removed.
+ * Spotify sends 100 songs at a time, so this keeps asking for the next page.
+ * @param onProgress gets called after each page of 100 (for the "loading..." text)
  */
 export async function playlistTracks(playlistId, maxSongs, onProgress = () => {}) {
   const tracks = [];
@@ -215,6 +242,7 @@ export async function playlistTracks(playlistId, maxSongs, onProgress = () => {}
           album: t.album?.name ?? "",
           durationMs: t.duration_ms ?? 0,
           artUrl: t.album?.images?.at(-1)?.url ?? "",
+          uri: t.uri ?? (t.id ? `spotify:track:${t.id}` : ""),
         }),
       );
       if (tracks.length >= maxSongs) break;
