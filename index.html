@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BlueWire98.exe: one playlist, five data structures</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 fill=%22%230a246a%22/%3E%3Ctext x=%228%22 y=%2213%22 font-size=%2213%22 text-anchor=%22middle%22 fill=%22white%22%3E%E2%99%AB%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <main class="desktop" id="desktop">
+
+    <!-- ===================== MAIN PLAYER WINDOW ===================== -->
+    <section class="window player" id="win-player" data-title="BlueWire98">
+      <div class="title-bar">
+        <span class="title-icon" aria-hidden="true">♫</span>
+        <span class="title-text" id="player-title">BlueWire98.exe</span>
+        <div class="title-controls">
+          <button class="tb-btn" data-action="minimize" aria-label="Minimize">_</button>
+          <button class="tb-btn" disabled aria-label="Maximize">□</button>
+          <button class="tb-btn" data-action="about" aria-label="About">x</button>
+        </div>
+      </div>
+
+      <nav class="menu-bar">
+        <button class="menu-item" id="menu-open"><u>F</u>ile: Open Playlist...</button>
+        <button class="menu-item" id="menu-windows"><u>V</u>iew: Show All Windows</button>
+        <button class="menu-item" id="menu-steps"><u>H</u>elp: How Steps Are Counted</button>
+        <button class="menu-item" id="menu-about"><u>A</u>bout</button>
+      </nav>
+
+      <div class="window-body player-body">
+        <div class="player-row">
+          <label class="field-label" for="search">Search:</label>
+          <input class="field" id="search" list="song-list" placeholder="Type a song title..." autocomplete="off">
+          <datalist id="song-list"></datalist>
+          <button class="btn btn-default" id="btn-play" title="Search every structure for this song, then play it">▶ Play</button>
+          <button class="btn" id="btn-add" title="Add a new song to the end of the playlist">+ Add...</button>
+          <button class="btn" id="btn-remove" title="Remove the song in the search box">− Remove</button>
+          <button class="btn" id="btn-remove-last" title="Remove the last song in the playlist">− Last</button>
+          <button class="btn" id="btn-next" title="Play the next song in the queue (removes the first song)">⏭ Next</button>
+          <button class="btn" id="btn-sort" title="List every song A–Z">A–Z</button>
+        </div>
+
+        <div class="player-row">
+          <div class="lcd" aria-live="polite">
+            <div class="lcd-top"><span id="lcd-label">STOPPED</span><span id="lcd-time">--:--</span></div>
+            <div class="lcd-marquee"><span id="lcd-text">Welcome to BlueWire98. Open a playlist and search for a song.</span></div>
+          </div>
+
+          <div class="controls">
+            <div class="control-line">
+              <label class="field-label" for="speed">Speed:</label>
+              <input type="range" id="speed" min="0" max="4" step="1" value="2">
+              <span id="speed-label" class="speed-label">Normal</span>
+            </div>
+            <div class="control-line">
+              <button class="btn" id="btn-pause" title="Pause the replay so you can go one step at a time">❚❚ Pause</button>
+              <button class="btn" id="btn-step" title="Advance every window by one step" disabled>Step ▸</button>
+              <button class="btn" id="btn-skip" title="Jump to the end of this operation" disabled>Skip ▸▸</button>
+            </div>
+            <div class="progress" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="status-bar">
+        <span class="status-field grow" id="player-status">Ready.</span>
+        <span class="status-field" id="player-count">0 songs</span>
+      </footer>
+    </section>
+
+    <!-- ===================== STRUCTURE WINDOWS ===================== -->
+    <!-- Filled in by js/app.js from the STRUCTURES list, using this template. -->
+    <div class="ds-grid" id="ds-grid"></div>
+
+    <template id="ds-window-template">
+      <section class="window ds-window">
+        <div class="title-bar">
+          <span class="title-icon" aria-hidden="true">▤</span>
+          <span class="title-text"></span>
+          <div class="title-controls">
+            <button class="tb-btn" data-action="minimize" aria-label="Minimize">_</button>
+            <button class="tb-btn" data-action="close" aria-label="Close">x</button>
+          </div>
+        </div>
+        <div class="window-body ds-body">
+          <div class="ds-info"></div>
+          <div class="ds-canvas"></div>
+        </div>
+        <footer class="status-bar">
+          <span class="status-field lcd-counter" title="Steps for the last operation"><span class="steps">0</span> steps</span>
+          <span class="status-field bigo" title="Big-O for the last operation">–</span>
+          <span class="status-field grow ds-note"></span>
+          <button class="status-btn why-btn" title="Why this Big-O?" disabled>(i)</button>
+        </footer>
+      </section>
+    </template>
+
+  </main>
+
+  <!-- ===================== TASKBAR ===================== -->
+  <footer class="taskbar">
+    <button class="btn start-btn" id="start-btn"><span class="start-icon">♫</span> <b>Start</b></button>
+    <div class="taskbar-sep"></div>
+    <div class="taskbar-items" id="taskbar-items"></div>
+    <div class="tray"><span id="tray-playlist">No playlist</span><span class="tray-sep"></span><span id="clock">--:--</span></div>
+  </footer>
+
+  <!-- ===================== DIALOGS ===================== -->
+  <dialog class="window dialog" id="dlg-message">
+    <div class="title-bar"><span class="title-text" id="msg-title">BlueWire98</span>
+      <div class="title-controls"><button class="tb-btn" data-close aria-label="Close">x</button></div></div>
+    <div class="window-body dialog-body">
+      <div class="msg-row"><span class="msg-icon" id="msg-icon">i</span><div class="msg-text" id="msg-text"></div></div>
+      <div class="dialog-buttons"><button class="btn btn-default" data-close autofocus>OK</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="window dialog" id="dlg-open">
+    <div class="title-bar"><span class="title-text">Open Playlist</span>
+      <div class="title-controls"><button class="tb-btn" data-close aria-label="Close">x</button></div></div>
+    <div class="window-body dialog-body">
+      <fieldset class="group">
+        <legend>Built-in playlists</legend>
+        <select class="field" id="open-preloaded"></select>
+        <label class="check"><input type="checkbox" id="open-sorted"> Load in A–Z order (watch the BST fall over)</label>
+        <div class="dialog-buttons"><button class="btn btn-default" id="open-preloaded-go">Open</button></div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Paste your own</legend>
+        <p class="hint">One song per line: <code>Title - Artist</code></p>
+        <textarea class="field" id="open-paste" rows="6" placeholder="Blinding Lights - The Weeknd&#10;Redbone - Childish Gambino"></textarea>
+        <div class="dialog-buttons"><button class="btn" id="open-paste-go">Load pasted list</button></div>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Spotify</legend>
+        <p class="hint" id="spotify-hint">Spotify login is coming soon.</p>
+        <div class="dialog-buttons"><button class="btn" id="open-spotify" disabled>Log in with Spotify...</button></div>
+      </fieldset>
+    </div>
+  </dialog>
+
+  <dialog class="window dialog" id="dlg-add">
+    <div class="title-bar"><span class="title-text">Add Song</span>
+      <div class="title-controls"><button class="tb-btn" data-close aria-label="Close">x</button></div></div>
+    <form class="window-body dialog-body" id="add-form" method="dialog">
+      <label class="form-line"><span>Title:</span><input class="field" id="add-title" required></label>
+      <label class="form-line"><span>Artist:</span><input class="field" id="add-artist"></label>
+      <div class="dialog-buttons">
+        <button class="btn btn-default" value="ok">Add</button>
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="window dialog dialog-wide" id="dlg-list">
+    <div class="title-bar"><span class="title-text" id="list-title">A–Z</span>
+      <div class="title-controls"><button class="tb-btn" data-close aria-label="Close">x</button></div></div>
+    <div class="window-body dialog-body">
+      <ol class="listbox" id="list-items"></ol>
+      <div class="dialog-buttons"><button class="btn btn-default" data-close>OK</button></div>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

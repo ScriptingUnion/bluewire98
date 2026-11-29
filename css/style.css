@@ -1,0 +1,414 @@
+/* =====================================================================
+   BlueWire98: Windows 2000 "Classic" look
+   Chrome (title bars, bevels, buttons) is deliberately retro.
+   Content inside the windows stays crisp and readable.
+   ===================================================================== */
+
+:root {
+  --desktop: #008080;        /* teal */
+  --face: #d4d0c8;           /* window / button face (Win2000 beige-gray) */
+  --hilight: #ffffff;        /* bevel: top-left outer */
+  --light: #e8e6e1;          /* bevel: top-left inner */
+  --shadow: #808080;         /* bevel: bottom-right inner */
+  --dkshadow: #404040;       /* bevel: bottom-right outer */
+  --title-a: #0a246a;        /* active title gradient */
+  --title-b: #a6caf0;
+  --title-off-a: #808080;    /* inactive title gradient */
+  --title-off-b: #c0c0c0;
+  --select: #0a246a;         /* selection blue */
+  --text: #000000;
+  --well: #ffffff;           /* white content wells */
+
+  --lcd-bg: #050805;
+  --lcd-fg: #39ff6a;
+  --lcd-dim: #1c7a35;
+
+  /* animation states inside the panels */
+  --cursor: #fff3a0;         /* yellow highlight = "looking here" */
+  --hit: #9ef0a0;            /* green = match / found */
+  --miss: #ffc9c9;           /* red = compared, not it */
+  --move: #b9d7ff;           /* blue = shifted / rewired */
+  --fresh: #ffd27a;          /* orange = just written */
+
+  --ui-font: Tahoma, "MS Sans Serif", "Segoe UI", Geneva, Verdana, sans-serif;
+  --mono: "Lucida Console", "Courier New", "DejaVu Sans Mono", monospace;
+  --speed: 300ms;            /* set from JS so CSS transitions match the replay speed */
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: var(--desktop);
+  color: var(--text);
+  font: 11px/1.35 var(--ui-font);
+  -webkit-font-smoothing: none;  /* crisp, period-looking text on Macs */
+  font-smooth: never;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* ------------------------------------------------------------------ */
+/* Bevels: the whole look is built from these two box-shadow recipes  */
+/* ------------------------------------------------------------------ */
+
+.raised {
+  box-shadow: inset -1px -1px var(--dkshadow), inset 1px 1px var(--hilight),
+              inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+}
+.sunken {
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight),
+              inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop + windows                                                  */
+/* ------------------------------------------------------------------ */
+
+.desktop {
+  min-height: 100%;
+  padding: 10px 10px 44px;   /* room for the taskbar */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.window {
+  background: var(--face);
+  padding: 3px;
+  box-shadow: inset -1px -1px var(--dkshadow), inset 1px 1px var(--light),
+              inset -2px -2px var(--shadow), inset 2px 2px var(--hilight),
+              2px 2px 0 rgba(0, 0, 0, .25);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.window[hidden] { display: none; }
+
+.title-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 2px 0 4px;
+  background: linear-gradient(to right, var(--title-a), var(--title-b));
+  color: #fff;
+  font-weight: bold;
+  user-select: none;
+}
+.window.busy .title-bar { background: linear-gradient(to right, #0d3a9e, #b9dcff); }
+.window.idle .title-bar { background: linear-gradient(to right, var(--title-off-a), var(--title-off-b)); color: #d4d0c8; }
+
+.title-icon { font-size: 12px; width: 14px; text-align: center; }
+.title-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title-controls { display: flex; gap: 2px; }
+
+.tb-btn {
+  width: 16px; height: 14px;
+  padding: 0;
+  border: 0;
+  background: var(--face);
+  color: #000;
+  font: bold 9px/12px var(--ui-font);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: inset -1px -1px var(--dkshadow), inset 1px 1px var(--hilight),
+              inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+}
+.tb-btn:active:not(:disabled) { box-shadow: inset 1px 1px var(--dkshadow), inset -1px -1px var(--hilight), inset 2px 2px var(--shadow); }
+.tb-btn:disabled { color: var(--shadow); cursor: default; }
+
+.window-body { padding: 8px; flex: 1; min-height: 0; }
+.window.minimized > .window-body,
+.window.minimized > .menu-bar,
+.window.minimized > .status-bar { display: none; }
+
+/* ------------------------------------------------------------------ */
+/* Menu bar, status bar                                               */
+/* ------------------------------------------------------------------ */
+
+.menu-bar { display: flex; flex-wrap: wrap; padding: 2px 0; border-bottom: 1px solid var(--shadow); box-shadow: 0 1px var(--hilight); }
+.menu-item { background: none; border: 0; padding: 2px 7px; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--select); color: #fff; outline: none; }
+
+.status-bar { display: flex; gap: 2px; margin-top: 2px; align-items: stretch; }
+.status-field {
+  padding: 1px 5px;
+  min-height: 18px;
+  display: flex; align-items: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight);
+}
+.status-field.grow { flex: 1; min-width: 0; }
+.status-btn { border: 0; background: var(--face); padding: 0 6px; cursor: pointer;
+  box-shadow: inset -1px -1px var(--dkshadow), inset 1px 1px var(--hilight), inset -2px -2px var(--shadow); }
+.status-btn:disabled { color: var(--shadow); cursor: default; }
+.status-btn:not(:disabled) { font-weight: bold; color: var(--select); }
+
+/* ------------------------------------------------------------------ */
+/* Buttons + form fields                                              */
+/* ------------------------------------------------------------------ */
+
+.btn {
+  min-width: 64px; min-height: 23px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--face);
+  cursor: pointer;
+  box-shadow: inset -1px -1px var(--dkshadow), inset 1px 1px var(--hilight),
+              inset -2px -2px var(--shadow), inset 2px 2px var(--light);
+}
+.btn:active:not(:disabled) {
+  box-shadow: inset 1px 1px var(--dkshadow), inset -1px -1px var(--hilight),
+              inset 2px 2px var(--shadow), inset -2px -2px var(--light);
+  padding: 1px 9px 0 11px;
+}
+.btn:focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
+.btn-default { outline: 1px solid #000; outline-offset: -1px; }
+.btn:disabled { color: var(--shadow); text-shadow: 1px 1px var(--hilight); cursor: default; }
+
+.field {
+  background: var(--well);
+  border: 0;
+  padding: 3px 4px;
+  min-height: 21px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight),
+              inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
+}
+.field:focus { outline: none; }
+textarea.field { width: 100%; resize: vertical; font-family: var(--mono); font-size: 12px; }
+select.field { width: 100%; }
+.field-label { white-space: nowrap; }
+
+input[type="range"] { width: 120px; accent-color: var(--select); }
+
+fieldset.group { border: 1px solid var(--shadow); box-shadow: 1px 1px var(--hilight), inset 1px 1px var(--hilight); padding: 6px 8px 8px; margin: 0 0 8px; }
+fieldset.group legend { padding: 0 3px; }
+.check { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.hint { margin: 0 0 6px; color: #333; }
+code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
+
+/* ------------------------------------------------------------------ */
+/* Player window                                                      */
+/* ------------------------------------------------------------------ */
+
+.player-body { display: flex; flex-direction: column; gap: 8px; }
+.player-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#search { flex: 1 1 260px; min-width: 180px; font-size: 12px; }
+
+.lcd {
+  flex: 1 1 360px;
+  min-width: 260px;
+  background: var(--lcd-bg);
+  color: var(--lcd-fg);
+  font-family: var(--mono);
+  padding: 6px 8px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight),
+              inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
+  text-shadow: 0 0 4px rgba(57, 255, 106, .6);
+  /* faint scanlines */
+  background-image: repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px);
+}
+.lcd-top { display: flex; justify-content: space-between; font-size: 11px; color: var(--lcd-dim); text-shadow: none; letter-spacing: 1px; }
+.lcd-top #lcd-label.playing { color: var(--lcd-fg); }
+.lcd-marquee { overflow: hidden; white-space: nowrap; font-size: 18px; line-height: 26px; }
+.lcd-marquee span { display: inline-block; padding-left: 100%; animation: marquee 14s linear infinite; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .lcd-marquee span { animation: none; padding-left: 0; }
+}
+
+.controls { display: flex; flex-direction: column; gap: 5px; flex: 0 1 300px; }
+.control-line { display: flex; align-items: center; gap: 6px; }
+.speed-label { min-width: 52px; }
+
+/* the chunky "copying files..." progress bar */
+.progress {
+  height: 18px;
+  padding: 2px;
+  background: var(--well);
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight);
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: repeating-linear-gradient(to right, var(--select) 0 8px, transparent 8px 10px);
+}
+
+/* ------------------------------------------------------------------ */
+/* Structure windows grid: three across, then BST + AVL wide          */
+/* ------------------------------------------------------------------ */
+
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+.ds-window { grid-column: span 2; height: 300px; }
+.ds-window.wide { grid-column: span 3; height: 440px; }
+.ds-window.minimized { height: auto; }
+@media (max-width: 1000px) {
+  .ds-window, .ds-window.wide { grid-column: span 6; }
+}
+
+.ds-body { display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+.ds-info { display: flex; flex-wrap: wrap; gap: 4px 12px; min-height: 15px; }
+.ds-info b { font-weight: bold; }
+.ds-info .warn { color: #a00000; font-weight: bold; }
+.ds-info .ok { color: #006000; font-weight: bold; }
+
+.ds-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  background: var(--well);
+  padding: 8px;
+  font-size: 11px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight),
+              inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
+}
+
+.lcd-counter {
+  background: var(--lcd-bg);
+  color: var(--lcd-fg);
+  font-family: var(--mono);
+  font-size: 13px;
+  min-width: 92px;
+  justify-content: flex-end;
+}
+.lcd-counter .steps { font-weight: bold; margin-right: 4px; }
+.bigo { font-family: var(--mono); font-weight: bold; min-width: 60px; }
+
+/* ------------------------------------------------------------------ */
+/* Shared "item" look: cells, nodes, entries                          */
+/* ------------------------------------------------------------------ */
+
+.item {
+  background: var(--face);
+  border: 1px solid var(--dkshadow);
+  box-shadow: inset 1px 1px var(--hilight), inset -1px -1px var(--shadow);
+  padding: 3px 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color calc(var(--speed) * .6), transform calc(var(--speed) * .6);
+}
+.item .sub { display: block; color: #555; font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+
+/* animation states (set by the replay engine) */
+.is-cursor  { background: var(--cursor); outline: 2px solid #000; outline-offset: 1px; z-index: 2; }
+.is-hit     { background: var(--hit); }
+.is-miss    { background: var(--miss); }
+.is-move    { background: var(--move); }
+.is-fresh   { background: var(--fresh); }
+.is-found   { background: var(--hit); outline: 2px solid #006000; outline-offset: 1px; z-index: 2; }
+.is-removed { opacity: .25; text-decoration: line-through; }
+.is-pulse   { animation: pulse calc(var(--speed) * 1.5) steps(3); }
+@keyframes pulse { 50% { filter: invert(1); } }
+
+/* ---- Array: a strip of slots ---- */
+.arr { display: flex; gap: 0; padding-top: 14px; }
+.arr-cell { position: relative; width: 88px; flex: 0 0 88px; height: 46px; border-right-width: 0; }
+.arr-cell:last-child { border-right-width: 1px; }
+.arr-cell.empty { background: repeating-linear-gradient(45deg, #ececec 0 4px, #f8f8f8 4px 8px); color: #999; }
+.arr-idx { position: absolute; top: -14px; left: 0; right: 0; text-align: center; color: #555; font-family: var(--mono); font-size: 10px; }
+.arr-cell { overflow: visible; }
+.arr-cell .label { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Linked list: boxes and arrows ---- */
+.ll { display: flex; align-items: center; padding: 16px 0 4px; }
+.ll-node { position: relative; width: 96px; flex: 0 0 96px; }
+.ll-arrow { flex: 0 0 26px; text-align: center; font-family: var(--mono); color: #333; }
+.ll-tag { position: absolute; top: -15px; left: 0; font-family: var(--mono); font-size: 10px; font-weight: bold; color: var(--select); }
+.ll-node { overflow: visible; }
+.ll-node .label { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ll-end { flex: 0 0 auto; white-space: nowrap; font-family: var(--mono); color: #777; padding: 0 6px; }
+
+/* ---- Hash map: one row per bucket ---- */
+.hm { display: flex; flex-direction: column; gap: 3px; }
+.hm-row { display: flex; align-items: center; gap: 0; min-height: 24px; }
+.hm-bucket { flex: 0 0 38px; text-align: center; font-family: var(--mono); padding: 3px 0; }
+.hm-entry { width: 110px; flex: 0 0 110px; }
+.hm-arrow { flex: 0 0 22px; text-align: center; font-family: var(--mono); color: #333; }
+.hm-null { color: #aaa; font-family: var(--mono); padding-left: 6px; }
+
+/* ---- Trees: absolutely positioned nodes over an SVG of edges ---- */
+.tree { position: relative; }
+.tree svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.tree line { stroke: #555; stroke-width: 1; }
+.tree-node {
+  position: absolute;
+  width: 84px;
+  height: 30px;
+  margin-left: -42px;         /* positions are node centers */
+  text-align: center;
+  font-size: 10px;
+  line-height: 11px;
+  padding: 2px 3px;
+  transition: left var(--speed) ease-in-out, top var(--speed) ease-in-out,
+              background-color calc(var(--speed) * .6);
+}
+.tree-node .label { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: bold; }
+.tree-node .h { color: #666; font-family: var(--mono); font-size: 9px; }
+.empty-msg { color: #888; padding: 10px; }
+
+/* ------------------------------------------------------------------ */
+/* Taskbar                                                            */
+/* ------------------------------------------------------------------ */
+
+.taskbar {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  height: 32px;
+  background: var(--face);
+  box-shadow: inset 0 1px var(--light), inset 0 2px var(--hilight);
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px 3px 2px;
+  z-index: 10;
+}
+.start-btn { min-width: 58px; display: flex; align-items: center; gap: 4px; padding: 0 6px; }
+.start-icon { color: var(--select); font-size: 13px; }
+.taskbar-sep { width: 2px; align-self: stretch; margin: 2px 2px; box-shadow: inset 1px 0 var(--shadow), inset -1px 0 var(--hilight); }
+.taskbar-items { display: flex; gap: 3px; flex: 1; min-width: 0; overflow: hidden; }
+.task-btn { min-width: 0; max-width: 160px; flex: 0 1 160px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-btn.on {
+  background: repeating-conic-gradient(var(--face) 0 25%, var(--hilight) 0 50%) 0 0 / 2px 2px;
+  box-shadow: inset 1px 1px var(--dkshadow), inset -1px -1px var(--hilight), inset 2px 2px var(--shadow);
+  font-weight: bold;
+}
+.tray { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 10px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight); white-space: nowrap; }
+.tray-sep { width: 1px; height: 14px; background: var(--shadow); }
+
+/* ------------------------------------------------------------------ */
+/* Dialogs                                                            */
+/* ------------------------------------------------------------------ */
+
+dialog.dialog { border: 0; padding: 3px; width: min(420px, 92vw); }
+dialog.dialog:not([open]) { display: none; }  /* .window sets display:flex, which would show closed dialogs */
+dialog.dialog-wide { width: min(520px, 92vw); }
+dialog.dialog::backdrop { background: transparent; }
+.dialog-body { padding: 12px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.msg-row { display: flex; gap: 12px; align-items: flex-start; }
+.msg-icon {
+  flex: 0 0 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  font: bold 20px/1 Georgia, serif; color: #fff;
+  background: radial-gradient(circle at 35% 35%, #7fb2ff, #0a3fbf);
+  border: 1px solid #00206b;
+}
+.msg-icon.error { background: radial-gradient(circle at 35% 35%, #ff8a8a, #c00000); border-color: #600; font-family: var(--ui-font); }
+.msg-text { padding-top: 2px; font-size: 12px; }
+.msg-text p { margin: 0 0 8px; }
+.msg-text .big { font-family: var(--mono); font-size: 16px; font-weight: bold; }
+.form-line { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 6px; margin-bottom: 6px; }
+.listbox {
+  max-height: 320px; overflow: auto; margin: 0; padding: 4px 4px 4px 36px;
+  background: var(--well); font-size: 12px;
+  box-shadow: inset 1px 1px var(--shadow), inset -1px -1px var(--hilight),
+              inset 2px 2px var(--dkshadow), inset -2px -2px var(--light);
+}
+.listbox li { padding: 1px 0; }
+.listbox li:nth-child(odd) { background: #f3f3f3; }
