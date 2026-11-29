@@ -135,8 +135,13 @@
       </fieldset>
       <fieldset class="group">
         <legend>Spotify</legend>
-        <p class="hint" id="spotify-hint">Spotify login is coming soon.</p>
-        <div class="dialog-buttons"><button class="btn" id="open-spotify" disabled>Log in with Spotify...</button></div>
+        <p class="hint" id="spotify-hint">Load one of your own playlists. Spotify only lets invited accounts use student apps, so this works for a handful of people. The playlists above work for everyone.</p>
+        <select class="field" id="spotify-pick" hidden></select>
+        <div class="dialog-buttons">
+          <button class="btn" id="spotify-logout" hidden>Log out</button>
+          <button class="btn" id="spotify-load" hidden>Load from Spotify</button>
+          <button class="btn" id="open-spotify">Log in with Spotify...</button>
+        </div>
       </fieldset>
     </div>
   </dialog>

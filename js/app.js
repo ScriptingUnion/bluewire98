@@ -15,6 +15,7 @@ import { arrayView, listView, hashView, treeView } from "./render/views.js";
 import { ReplayClock, replay } from "./ui/replay.js";
 import { initDialogs, message, trackList, show, escape } from "./ui/dialogs.js";
 import { MAX_SONGS, loadPreloaded, preloadedNames, parsePasted, sortedAZ } from "./sources/playlists.js";
+import * as spotify from "./sources/spotify.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -381,6 +382,74 @@ async function openPlaylistDialog() {
     for (const { id, label } of await preloadedNames()) select.add(new Option(label, id));
   }
   show(dlg);
+  refreshSpotifySection();
+}
+
+/** Spotify part of the Open dialog: a login button, or your playlists once logged in. */
+async function refreshSpotifySection() {
+  const loggedIn = spotify.isLoggedIn();
+  const hint = $("spotify-hint");
+  $("open-spotify").hidden = loggedIn;
+  $("spotify-logout").hidden = !loggedIn;
+  $("spotify-load").hidden = !loggedIn;
+  $("spotify-pick").hidden = !loggedIn;
+  if (!loggedIn) return;
+
+  $("spotify-load").disabled = true;
+  hint.textContent = "Asking Spotify for your playlists...";
+  try {
+    const { user, playlists } = await spotify.myPlaylists();
+    const pick = $("spotify-pick");
+    pick.replaceChildren(
+      ...playlists.map((p) => new Option(p.total === null ? p.name : `${p.name} (${p.total} songs)`, p.id)),
+    );
+    pick.dataset.names = JSON.stringify(Object.fromEntries(playlists.map((p) => [p.id, p.name])));
+    hint.textContent = playlists.length
+      ? `Signed in as ${user}. Showing playlists you own or collaborate on (the only ones Spotify shares with student apps).`
+      : `Signed in as ${user}, but you don't own any playlists. Spotify only shares songs from playlists you own or collaborate on.`;
+    $("spotify-load").disabled = playlists.length === 0;
+  } catch (err) {
+    hint.textContent = err.message;
+  }
+}
+
+async function loadSpotifyChosen() {
+  const pick = $("spotify-pick");
+  const id = pick.value;
+  if (!id) return;
+  const name = JSON.parse(pick.dataset.names || "{}")[id] ?? "Spotify playlist";
+  const hint = $("spotify-hint");
+  $("spotify-load").disabled = true;
+  try {
+    const tracks = await spotify.playlistTracks(id, MAX_SONGS + 1, (n) => {
+      hint.textContent = `Loading "${name}"... ${n} songs so far`;
+    });
+    $("dlg-open").close();
+    await loadPlaylist({ name, tracks }, { sorted: $("open-sorted").checked });
+  } catch (err) {
+    hint.textContent = err.message;
+  } finally {
+    $("spotify-load").disabled = false;
+  }
+}
+
+/** On startup: if we just came back from Spotify's login page, finish logging in. */
+async function finishSpotifyLogin() {
+  let outcome;
+  try {
+    outcome = await spotify.handleRedirect();
+  } catch (err) {
+    outcome = `error: ${err.message}`;
+  }
+  if (outcome === null) return;
+  if (outcome === "logged-in") {
+    setStatus("Logged in to Spotify. Pick one of your playlists.");
+    await openPlaylistDialog();
+  } else if (outcome === "denied") {
+    setStatus("Spotify login cancelled.");
+  } else {
+    await message("Spotify", escape(outcome.replace(/^error: /, "Login failed: ")), { icon: "error" });
+  }
 }
 
 async function openPreloadedChosen() {
@@ -480,6 +549,13 @@ async function main() {
   $("start-btn").addEventListener("click", openPlaylistDialog);
   $("open-preloaded-go").addEventListener("click", openPreloadedChosen);
   $("open-paste-go").addEventListener("click", openPastedChosen);
+  $("open-spotify").addEventListener("click", () => spotify.login());
+  $("spotify-load").addEventListener("click", loadSpotifyChosen);
+  $("spotify-logout").addEventListener("click", () => {
+    spotify.logout();
+    $("spotify-hint").textContent = "Logged out of Spotify.";
+    refreshSpotifySection();
+  });
   $("menu-windows").addEventListener("click", () => {
     for (const win of document.querySelectorAll(".window")) {
       win.hidden = false;
@@ -495,6 +571,7 @@ async function main() {
   setInterval(tickClock, 15000);
 
   await loadPlaylist(await loadPreloaded("mixtape"));
+  await finishSpotifyLogin();
 }
 
 main().catch((err) => {

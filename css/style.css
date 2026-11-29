@@ -329,7 +329,7 @@ code { font-family: var(--mono); background: var(--well); padding: 0 2px; }
 /* ---- Hash map: one row per bucket ---- */
 .hm { display: flex; flex-direction: column; gap: 3px; }
 .hm-row { display: flex; align-items: center; gap: 0; min-height: 24px; }
-.hm-bucket { flex: 0 0 38px; text-align: center; font-family: var(--mono); padding: 3px 0; }
+.hm-bucket { flex: 0 0 auto; min-width: 38px; text-align: center; font-family: var(--mono); padding: 3px 5px; }
 .hm-entry { width: 110px; flex: 0 0 110px; }
 .hm-arrow { flex: 0 0 22px; text-align: center; font-family: var(--mono); color: #333; }
 .hm-null { color: #aaa; font-family: var(--mono); padding-left: 6px; }
